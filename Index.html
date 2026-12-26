@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ellipse</title>
+<style>
+  body{font-family:sans-serif;text-align:center;background:#111;color:#fff}
+  input,button{display:block;width:85%;margin:8px auto;padding:13px;font-size:17px;border:0;border-radius:12px;box-sizing:border-box}
+  button{background:#4cc9f0;color:#000}
+</style>
+<h2>Ellipse</h2>
+<input id="ip" placeholder="OLED-er IP, jemon 192.168.1.5">
+
+<h3>Alarm</h3>
+<input type="time" id="t">
+<button onclick="if(t.value)go('alarm?t='+t.value)">Set</button>
+<button onclick="go('off')">Alarm off</button>
+
+<h3>Birthday</h3>
+<input id="n" placeholder="Name (English)" maxlength="20">
+<input type="date" id="d">
+<button onclick="if(n.value&&d.value)go('bday?n='+encodeURIComponent(n.value)+'&d='+d.value)">Save</button>
+<button onclick="go('wish')">Wish dekhao</button>
+
+<h3>Screen</h3>
+<button onclick="go('face')">Face</button>
+<button onclick="go('rage')">Rage</button>
+<button onclick="go('clock')">Time</button>
+
+<h3>Games</h3>
+<button onclick="go('game?id=1')">Catch</button>
+<button onclick="go('game?id=2')">Dino Jump</button>
+<button onclick="go('game?id=3')">Flappy</button>
+<button onclick="go('game?id=4')">Pong</button>
+<button onclick="go('game?id=5')">Car Dodge</button>
+
+<script>
+  try { ip.value = localStorage.getItem('ip') || ''; } catch (e) {}
+  function go(path) {
+    const a = ip.value.trim();
+    if (!a) { alert('Age IP likho'); return; }
+    try { localStorage.setItem('ip', a); } catch (e) {}
+    location.href = 'http://' + a + '/' + path;
+  }
+</script>
