@@ -3,42 +3,72 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ellipse</title>
 <style>
-  body{font-family:sans-serif;text-align:center;background:#111;color:#fff}
-  input,button{display:block;width:85%;margin:8px auto;padding:13px;font-size:17px;border:0;border-radius:12px;box-sizing:border-box}
-  button{background:#4cc9f0;color:#000}
+body{font-family:sans-serif;text-align:center;background:#111;color:#fff}
+canvas{width:96%;max-width:500px;background:#000;border:2px solid #4cc9f0;touch-action:none;image-rendering:pixelated}
+button,input{margin:4px;padding:12px;font-size:16px;border:0;border-radius:10px}
+button{background:#4cc9f0;color:#000}
+input{width:85%}
 </style>
 <h2>Ellipse</h2>
-<input id="ip" placeholder="OLED-er IP, jemon 192.168.1.5">
-
-<h3>Alarm</h3>
-<input type="time" id="t">
-<button onclick="if(t.value)go('alarm?t='+t.value)">Set</button>
+<h3>Phone-e khelo</h3>
+<canvas id="c" width="128" height="64"></canvas>
+<p>Screen-e angul tene narao. Dino-te tap = jump.</p>
+<div id="local"></div>
+<h3>Device control</h3>
+<input id="ip" placeholder="OLED-er IP">
+<input type="time" id="t"><button onclick="if(t.value)go('alarm?t='+t.value)">Alarm set</button>
 <button onclick="go('off')">Alarm off</button>
-
-<h3>Birthday</h3>
-<input id="n" placeholder="Name (English)" maxlength="20">
-<input type="date" id="d">
-<button onclick="if(n.value&&d.value)go('bday?n='+encodeURIComponent(n.value)+'&d='+d.value)">Save</button>
-<button onclick="go('wish')">Wish dekhao</button>
-
-<h3>Screen</h3>
-<button onclick="go('face')">Face</button>
-<button onclick="go('rage')">Rage</button>
-<button onclick="go('clock')">Time</button>
-
-<h3>Games</h3>
-<button onclick="go('game?id=1')">Catch</button>
-<button onclick="go('game?id=2')">Dino Jump</button>
-<button onclick="go('game?id=3')">Flappy</button>
-<button onclick="go('game?id=4')">Pong</button>
-<button onclick="go('game?id=5')">Car Dodge</button>
-
+<input id="n" placeholder="Name (English)"><input type="date" id="d">
+<button onclick="if(n.value&&d.value)go('bday?n='+encodeURIComponent(n.value)+'&d='+d.value)">Birthday save</button>
+<button onclick="go('wish')">Wish</button><button onclick="go('face')">Face</button>
+<button onclick="go('rage')">Rage</button><button onclick="go('clock')">Time</button>
+<h3>OLED-te khelo</h3>
+<div id="remote"></div>
 <script>
-  try { ip.value = localStorage.getItem('ip') || ''; } catch (e) {}
-  function go(path) {
-    const a = ip.value.trim();
-    if (!a) { alert('Age IP likho'); return; }
-    try { localStorage.setItem('ip', a); } catch (e) {}
-    location.href = 'http://' + a + '/' + path;
+const names=['Catch','Dino Jump','Flappy','Pong','Car Dodge'];
+const x=c.getContext('2d');
+let g=0,pos=.5,score,over,px,py,vy,ox,oy,dx,dy,jump=false;
+names.forEach((nm,i)=>{
+  for(const [box,fn] of [[local,()=>start(i+1)],[remote,()=>go('game?id='+(i+1))]]){
+    const b=document.createElement('button');b.textContent=nm;b.onclick=fn;box.append(b);
   }
+});
+function start(i){g=i;score=0;over=false;pos=.5;px=64;py=40;vy=0;dx=1.5;dy=1.5;
+  ox=(i==2||i==3)?128:64;oy=i==3?32:(i==4?10:0);c.scrollIntoView();}
+function move(e){const r=c.getBoundingClientRect();
+  const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
+  pos=Math.min(1,Math.max(0,g==3?1-v:u));}
+c.onpointerdown=e=>{move(e);jump=true;if(over)start(g);};
+c.onpointermove=move;
+const box=(a,b,w,h)=>x.fillRect(a|0,b|0,w|0,h|0);
+const rnd=(a,b)=>Math.floor(a+Math.random()*(b-a));
+function frame(){
+  x.fillStyle='#000';box(0,0,128,64);x.fillStyle='#fff';x.font='8px monospace';
+  if(!g){x.fillText('Game bechhe nao',20,34);return;}
+  if(over){x.fillText('GAME OVER '+score,30,28);x.fillText('Tap = abar',36,44);return;}
+  if(g==1){px=pos*108;oy+=1.2+score*.08;box(px,58,20,4);box(ox-3,oy-3,6,6);
+    if(oy>56){if(ox>=px-3&&ox<=px+23){score++;oy=0;ox=rnd(5,123);}else over=true;}}
+  if(g==2){if(jump&&py>=50)vy=-6;vy+=.5;py+=vy;if(py>50){py=50;vy=0;}
+    ox-=2.5+score*.08;if(ox<0){ox=128;score++;}
+    box(0,62,128,1);box(16,py,10,12);box(ox,50,6,12);
+    if(ox<26&&ox>10&&py>38)over=true;}
+  if(g==3){py+=(pos*58-py)*.3;const bird=61-py;ox-=1.7;
+    if(ox<-10){ox=128;oy=rnd(18,46);score++;}
+    box(17,bird-3,6,6);box(ox,0,10,oy-14);box(ox,oy+14,10,64);
+    if(ox<23&&ox+10>17&&(bird<oy-11||bird>oy+11))over=true;}
+  if(g==4){px=pos*104;ox+=dx;oy+=dy;if(ox<2||ox>126)dx=-dx;if(oy<2)dy=-dy;
+    box(px,60,24,3);box(ox-2,oy-2,4,4);
+    if(oy>=58&&dy>0){if(ox>=px-2&&ox<=px+26){dy=-dy;score++;}else over=true;}}
+  if(g==5){const lane=Math.min(2,Math.floor(pos*3)),en=Math.floor(ox)%3;oy+=1.6+score*.1;
+    if(oy>64){oy=0;ox=rnd(0,3);score++;}
+    box(42,0,1,64);box(86,0,1,64);box(14+lane*44,48,14,16);
+    x.strokeStyle='#fff';x.strokeRect((14+en*44)+.5,(oy-16|0)+.5,13,15);
+    if(en==lane&&oy>50)over=true;}
+  jump=false;x.fillText(score,2,8);
+}
+setInterval(frame,40);
+try{ip.value=localStorage.getItem('ip')||'';}catch(e){}
+function go(path){const a=ip.value.trim();if(!a){alert('Age IP likho');return;}
+  try{localStorage.setItem('ip',a);}catch(e){}
+  location.href='http://'+a+'/'+path;}
 </script>
