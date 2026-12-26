@@ -21,9 +21,8 @@ input{width:85%}
 <input id="n" placeholder="Name (English)"><input type="date" id="d">
 <button onclick="if(n.value&&d.value)go('bday?n='+encodeURIComponent(n.value)+'&d='+d.value)">Birthday save</button>
 <button onclick="go('wish')">Wish</button><button onclick="go('face')">Face</button>
-<button onclick="go('rage')">Angry</button><button onclick="go('clock')">Time</button>
+<button onclick="go('rage')">Rage</button><button onclick="go('clock')">Time</button>
 <h3>Play on OLED</h3>
-<p><a href="http://192.168.4.1/" style="color:#4cc9f0">WiFi setup (first connect to "Ellipse" WiFi)</a></p>
 <div id="remote"></div>
 <script>
 const names=['Catch','Dino Jump','Flappy','Pong','Car Dodge'];
