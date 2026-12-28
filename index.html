@@ -6,48 +6,108 @@
 body{font-family:sans-serif;text-align:center;background:#111;color:#fff}
 canvas{width:96%;max-width:500px;background:#000;border:2px solid #4cc9f0;touch-action:none;image-rendering:pixelated}
 button,input{margin:4px;padding:12px;font-size:16px;border:0;border-radius:10px}
-button{background:#4cc9f0;color:#000}
+button{background:#4cc9f0;color:#000;user-select:none}
 input{width:85%}
+#joy button{padding:28px 36px;touch-action:none}
 </style>
 <h2>Ellipse</h2>
 <small>Visits and devices are counted anonymously.</small>
+
+<h3>Device control</h3>
+<button id="cb" onclick="cstart()">Connect Bluetooth</button><br>
+<input type="time" id="t">
+<button onclick="go('stop')">Alarm stop</button>
+<button onclick="alarmOff()">Alarm off</button>
+<input id="n" placeholder="Name (English)"><input type="date" id="d">
+<button onclick="go('wish')">Wish</button>
+<button onclick="go('clock')">Time</button><br>
+<button onclick="fp.hidden=!fp.hidden">Face</button>
+<button onclick="gp.hidden=!gp.hidden">Game</button>
+<div id="fp" hidden></div>
+<div id="gp" hidden><div id="gl"></div><div id="joy"></div></div>
+
 <h3>Play on Phone</h3>
-<canvas id="c" width="128" height="64"></canvas>
-<p>Drag your finger on the screen to move. In Dino Jump, tap to jump.</p>
 <div id="local"></div>
-<h3>Video preview</h3>
+<canvas id="c" width="128" height="64"></canvas>
+<p>Drag on the screen to move. In Dino Jump, tap to jump.</p>
+
+<h3>Video</h3>
 <video id="v" muted playsinline style="display:none"></video>
 <canvas id="vc" width="128" height="64"></canvas><br>
 <input type="file" id="vf" accept="video/*">
 <p><button onclick="toggleVideo(this)">Play video on OLED</button></p>
-<h3>Device control</h3>
-<button onclick="connect()" id="cb">Connect Bluetooth</button><br>
-<input type="time" id="t"><button onclick="if(t.value)go('alarm?t='+t.value)">Alarm set</button>
-<button onclick="go('off')">Alarm off</button>
-<input id="n" placeholder="Name (English)"><input type="date" id="d">
-<button onclick="if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value)">Birthday save</button>
-<button onclick="go('wish')">Wish</button><button onclick="go('face')">Face</button>
-<button onclick="go('rage')">Angry</button><button onclick="go('clock')">Time</button>
-<h3>Play on OLED</h3>
-<div id="remote"></div>
-<button onclick="go('L')">Left / Down</button><button onclick="go('R')">Right / Up</button><button onclick="go('J')">Jump</button>
+
 <script>
 try{let id=localStorage.getItem('uid');
   if(!id){id=Math.random().toString(36).slice(2);localStorage.setItem('uid',id);}
   fetch('https://script.google.com/macros/s/AKfycbxI7hLkh_yEOhxMO4cNxebMXiJAjryXd9x0RmqP9HvgJayiDtM0gKMa_Dxiq_UTBwbxPA/exec?type=web&id='+id,{mode:'no-cors'});}catch(e){}
+
+// ---------- bluetooth ----------
+const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e',W='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+let ch=null,q=Promise.resolve();
+function write(u){q=q.then(()=>ch.writeValueWithResponse(u)).catch(()=>{});return q;}
+function go(s){if(!ch){alert('Press Connect Bluetooth first');return;}return write(new TextEncoder().encode(s));}
+const wait=()=>new Promise(r=>setTimeout(r,200));
+async function connect(){
+  if(!navigator.bluetooth){alert('Open this page in Chrome (https)');return;}
+  try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[S]}]});
+    dev.addEventListener('gattserverdisconnected',()=>{ch=null;cb.textContent='Connect Bluetooth';});
+    const gatt=await dev.gatt.connect();
+    ch=await(await gatt.getPrimaryService(S)).getCharacteristic(W);
+    cb.textContent='Connected';
+  }catch(e){alert(e.message);}
+}
+async function cstart(){
+  await connect(); if(!ch)return;
+  await go('time?e='+Math.floor(Date.now()/1000));
+  if(t.value){await wait();await go('alarm?t='+t.value);}
+  if(n.value&&d.value){await wait();await go('bday?n='+n.value+'&d='+d.value);}
+}
+
+// ---------- alarm / birthday ----------
+t.value=localStorage.getItem('al')||'';
+n.value=localStorage.getItem('bn')||'';
+d.value=localStorage.getItem('bd')||'';
+t.onchange=()=>{if(t.value){localStorage.setItem('al',t.value);go('alarm?t='+t.value);}};
+n.onchange=d.onchange=()=>{
+  localStorage.setItem('bn',n.value);localStorage.setItem('bd',d.value);
+  if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value);
+};
+function alarmOff(){t.value='';localStorage.removeItem('al');go('off');}
+
+// ---------- face / game / joystick ----------
+const btn=(box,text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b);return b;};
+[['Auto (sob face)',-1],['Normal',0],['Happy',1],['Sleepy',2],['Wink',3],['Love',4],['Surprised',5],['Angry',6],['Sad',7]]
+  .forEach(([name,i])=>btn(fp,name,()=>go('face?i='+i)));
+
 const names=['Catch','Dino Jump','Flappy','Pong','Car Dodge'];
+const LR=[['◀ Left','L'],['Right ▶','R']];
+const pads=[LR,[['JUMP','J']],[['▲ Up','R'],['▼ Down','L']],LR,LR];
+let timer=0;
+const release=()=>clearInterval(timer);
+function pad(i){
+  release();joy.innerHTML='';
+  pads[i].forEach(([label,key])=>{
+    const b=btn(joy,label,null);
+    b.onpointerdown=()=>{release();go(key);
+      if(ch&&key!='J'&&i!=4)timer=setInterval(()=>go(key),150);};
+    b.onpointerup=b.onpointercancel=b.onpointerleave=release;
+  });
+  btn(joy,'↻ Restart',()=>go('game?id='+(i+1)));
+}
+names.forEach((nm,i)=>{
+  btn(gl,nm,()=>{if(!ch){go('');return;}go('game?id='+(i+1));pad(i);});
+  btn(local,nm,()=>start(i+1));
+});
+
+// ---------- phone games ----------
 const x=c.getContext('2d');
 let g=0,pos=.5,score,over,px,py,vy,ox,oy,dx,dy,jump=false;
-names.forEach((nm,i)=>{
-  for(const [box,fn] of [[local,()=>start(i+1)],[remote,()=>go('game?id='+(i+1))]]){
-    const b=document.createElement('button');b.textContent=nm;b.onclick=fn;box.append(b);
-  }
-});
 function start(i){g=i;score=0;over=false;pos=.5;px=64;py=40;vy=0;dx=1.5;dy=1.5;
   ox=(i==2||i==3)?128:64;oy=i==3?32:(i==4?10:0);c.scrollIntoView();}
 function move(e){const r=c.getBoundingClientRect();
-  const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
-  pos=Math.min(1,Math.max(0,g==3?1-v:u));}
+  const u=(e.clientX-r.left)/r.width,w=(e.clientY-r.top)/r.height;
+  pos=Math.min(1,Math.max(0,g==3?1-w:u));}
 c.onpointerdown=e=>{move(e);jump=true;if(over)start(g);};
 c.onpointermove=move;
 const box=(a,b,w,h)=>x.fillRect(a|0,b|0,w|0,h|0);
@@ -77,29 +137,20 @@ function frame(){
   jump=false;x.fillText(score,2,8);
 }
 setInterval(frame,40);
-let ch=null,q=Promise.resolve();
-const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e',W='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
-function write(u){q=q.then(()=>ch.writeValueWithResponse(u)).catch(()=>{});return q;}
-function go(s){if(!ch){alert('Press Connect Bluetooth first');return;}return write(new TextEncoder().encode(s));}
-async function connect(){
-  if(!navigator.bluetooth){alert('Open this page in Chrome');return;}
-  try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[S]}]});
-    d.addEventListener('gattserverdisconnected',()=>{ch=null;cb.textContent='Connect Bluetooth';});
-    const g=await d.gatt.connect();ch=await(await g.getPrimaryService(S)).getCharacteristic(W);
-    cb.textContent='Connected';go('time?e='+Math.floor(Date.now()/1000));
-  }catch(e){alert(e.message);}
-}
-function toggleVideo(b){if(!ch){go('');return;}SEND=!SEND;b.textContent=SEND?'Stop video':'Play video on OLED';if(!SEND)go('face');}
-let SEND=false;
-const vx=vc.getContext('2d',{willReadFrequently:true});let busy=false;
+
+// ---------- video ----------
+let SEND=false,busy=false;
+function toggleVideo(b){if(!ch){go('');return;}SEND=!SEND;
+  b.textContent=SEND?'Stop video':'Play video on OLED';if(!SEND)go('face?i=-1');}
+const vx=vc.getContext('2d',{willReadFrequently:true});
 vf.onchange=()=>{if(!vf.files[0])return;v.src=URL.createObjectURL(vf.files[0]);v.loop=true;v.play();};
 setInterval(()=>{if(v.paused||!v.videoWidth)return;
-  vx.drawImage(v,0,0,128,64);const im=vx.getImageData(0,0,128,64),d=im.data;let bits=new Array(1024).fill(0);
-  for(let i=0;i<8192;i++){const k=i*4,on=d[k]*.3+d[k+1]*.6+d[k+2]*.1>110;
-    if(on)bits[i>>3]|=128>>(i&7);d[k]=0;d[k+1]=on?200:0;d[k+2]=on?255:0;}
+  vx.drawImage(v,0,0,128,64);const im=vx.getImageData(0,0,128,64),p=im.data,bits=new Array(1024).fill(0);
+  for(let i=0;i<8192;i++){const k=i*4,on=p[k]*.3+p[k+1]*.6+p[k+2]*.1>110;
+    if(on)bits[i>>3]|=128>>(i&7);p[k]=0;p[k+1]=on?200:0;p[k+2]=on?255:0;}
   vx.putImageData(im,0,0);
   if(SEND&&ch&&!busy){busy=true;
-    for(let p=0;p<8;p++){const u=new Uint8Array(130);u[0]=70;u[1]=p;u.set(bits.slice(p*128,p*128+128),2);write(u);}
+    for(let s=0;s<8;s++){const u=new Uint8Array(130);u[0]=70;u[1]=s;u.set(bits.slice(s*128,s*128+128),2);write(u);}
     q.then(()=>busy=false);}
 },100);
 </script>
