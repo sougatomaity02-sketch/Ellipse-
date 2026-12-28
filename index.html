@@ -19,18 +19,18 @@ input{width:85%}
 <video id="v" muted playsinline style="display:none"></video>
 <canvas id="vc" width="128" height="64"></canvas><br>
 <input type="file" id="vf" accept="video/*">
-<p><button onclick="go('video')">Play video on OLED</button></p>
+<p><button onclick="toggleVideo(this)">Play video on OLED</button></p>
 <h3>Device control</h3>
-<p><a href="http://192.168.4.1/" style="color:#4cc9f0">WiFi setup (first connect to "Ellipse" WiFi)</a></p>
-<input id="ip" placeholder="OLED IP address">
+<button onclick="connect()" id="cb">Connect Bluetooth</button><br>
 <input type="time" id="t"><button onclick="if(t.value)go('alarm?t='+t.value)">Alarm set</button>
 <button onclick="go('off')">Alarm off</button>
 <input id="n" placeholder="Name (English)"><input type="date" id="d">
-<button onclick="if(n.value&&d.value)go('bday?n='+encodeURIComponent(n.value)+'&d='+d.value)">Birthday save</button>
+<button onclick="if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value)">Birthday save</button>
 <button onclick="go('wish')">Wish</button><button onclick="go('face')">Face</button>
 <button onclick="go('rage')">Angry</button><button onclick="go('clock')">Time</button>
 <h3>Play on OLED</h3>
 <div id="remote"></div>
+<button onclick="go('L')">Left / Down</button><button onclick="go('R')">Right / Up</button><button onclick="go('J')">Jump</button>
 <script>
 try{let id=localStorage.getItem('uid');
   if(!id){id=Math.random().toString(36).slice(2);localStorage.setItem('uid',id);}
@@ -77,11 +77,20 @@ function frame(){
   jump=false;x.fillText(score,2,8);
 }
 setInterval(frame,40);
-try{ip.value=localStorage.getItem('ip')||'';}catch(e){}
-function go(path){const a=ip.value.trim();if(!a){alert('Enter the IP address first');return;}
-  try{localStorage.setItem('ip',a);}catch(e){}
-  location.href='http://'+a+'/'+path;}
-const SEND=false;
+let ch=null,q=Promise.resolve();
+const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e',W='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+function write(u){q=q.then(()=>ch.writeValueWithResponse(u)).catch(()=>{});return q;}
+function go(s){if(!ch){alert('Press Connect Bluetooth first');return;}return write(new TextEncoder().encode(s));}
+async function connect(){
+  if(!navigator.bluetooth){alert('Open this page in Chrome');return;}
+  try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[S]}]});
+    d.addEventListener('gattserverdisconnected',()=>{ch=null;cb.textContent='Connect Bluetooth';});
+    const g=await d.gatt.connect();ch=await(await g.getPrimaryService(S)).getCharacteristic(W);
+    cb.textContent='Connected';go('time?e='+Math.floor(Date.now()/1000));
+  }catch(e){alert(e.message);}
+}
+function toggleVideo(b){if(!ch){go('');return;}SEND=!SEND;b.textContent=SEND?'Stop video':'Play video on OLED';if(!SEND)go('face');}
+let SEND=false;
 const vx=vc.getContext('2d',{willReadFrequently:true});let busy=false;
 vf.onchange=()=>{if(!vf.files[0])return;v.src=URL.createObjectURL(vf.files[0]);v.loop=true;v.play();};
 setInterval(()=>{if(v.paused||!v.videoWidth)return;
@@ -89,7 +98,9 @@ setInterval(()=>{if(v.paused||!v.videoWidth)return;
   for(let i=0;i<8192;i++){const k=i*4,on=d[k]*.3+d[k+1]*.6+d[k+2]*.1>110;
     if(on)bits[i>>3]|=128>>(i&7);d[k]=0;d[k+1]=on?200:0;d[k+2]=on?255:0;}
   vx.putImageData(im,0,0);
-  if(SEND&&!busy){busy=true;fetch('/frame',{method:'POST',headers:{'Content-Type':'text/plain'},
-    body:bits.map(b=>b.toString(16).padStart(2,'0')).join('')}).catch(()=>{}).finally(()=>busy=false);}
+  if(SEND&&ch&&!busy){busy=true;
+    for(let p=0;p<8;p++){const u=new Uint8Array(130);u[0]=70;u[1]=p;u.set(bits.slice(p*128,p*128+128),2);write(u);}
+    q.then(()=>busy=false);}
 },100);
 </script>
+
