@@ -100,6 +100,72 @@ names.forEach((nm,i)=>{
   btn(local,nm,()=>start(i+1));
 });
 
+// ---------- play on phone (1-5 only) ----------
+const ctx=c.getContext('2d');
+let lg=1,lscore=0,lpos=.5,lpx=64,lpy=40,lvy=0,lox=64,loy=0,ldx=2,ldy=2,lover=false,ljump=false;
+function start(g){
+  lg=g;lscore=0;lover=false;ljump=false;lpos=.5;lpx=64;lpy=40;lvy=0;ldx=2;ldy=2;
+  lox=(g==2||g==3)?128:64;
+  loy=(g==3)?32:(g==4?10:0);
+}
+function endL(){lover=true;}
+function setPosFromClientX(clientX){
+  const r=c.getBoundingClientRect();
+  if(r.width>0)lpos=Math.min(1,Math.max(0,(clientX-r.left)/r.width));
+}
+c.addEventListener('pointerdown',e=>{
+  setPosFromClientX(e.clientX);
+  if(lg==2)ljump=true;
+  if(lover)start(lg);
+});
+c.addEventListener('pointermove',e=>{
+  if(e.buttons||e.pointerType==='touch')setPosFromClientX(e.clientX);
+});
+setInterval(()=>{
+  ctx.fillStyle='#000';ctx.fillRect(0,0,128,64);
+  ctx.fillStyle='#fff';ctx.font='8px monospace';
+  if(lover){
+    ctx.fillText('GAME OVER',34,26);
+    ctx.fillText('Score '+lscore,42,40);
+    ctx.fillText('Tap to retry',28,54);
+    return;
+  }
+  if(lg==1){
+    lpx=lpos*108;loy+=1.5+lscore*.1;
+    ctx.fillRect(lpx,58,20,4);
+    ctx.beginPath();ctx.arc(lox,loy,3,0,7);ctx.fill();
+    if(loy>56){if(lox>=lpx-3&&lox<=lpx+23){lscore++;loy=0;lox=5+Math.random()*118;}else endL();}
+  }else if(lg==2){
+    if(ljump&&lpy>=50)lvy=-6;ljump=false;
+    lvy+=.5;lpy+=lvy;if(lpy>50){lpy=50;lvy=0;}
+    lox-=3+lscore*.1;if(lox<0){lox=128;lscore++;}
+    ctx.fillRect(0,62,128,1);ctx.fillRect(16,lpy,10,12);ctx.fillRect(lox,50,6,12);
+    if(lox<26&&lox>10&&lpy>38)endL();
+  }else if(lg==3){
+    lpy+=(lpos*58-lpy)*.3;lox-=2;
+    if(lox<-10){lox=128;loy=18+Math.random()*28;lscore++;}
+    const bird=61-lpy;
+    ctx.beginPath();ctx.arc(20,bird,3,0,7);ctx.fill();
+    ctx.fillRect(lox,0,10,loy-14);ctx.fillRect(lox,loy+14,10,64);
+    if(lox<23&&lox+10>17&&(bird<loy-11||bird>loy+11))endL();
+  }else if(lg==4){
+    lpx=lpos*104;lox+=ldx;loy+=ldy;
+    if(lox<2||lox>126)ldx=-ldx;if(loy<2)ldy=-ldy;
+    ctx.fillRect(lpx,60,24,3);ctx.beginPath();ctx.arc(lox,loy,2,0,7);ctx.fill();
+    if(loy>=58&&ldy>0){if(lpx-2<=lox&&lox<=lpx+26){ldy=-ldy;lscore++;}else endL();}
+  }else{
+    const lane=Math.min(2,Math.floor(lpos*3));
+    const enemy=Math.floor(lox)%3;
+    loy+=2+lscore*.15;
+    if(loy>64){loy=0;lox=Math.floor(Math.random()*3);lscore++;}
+    ctx.fillRect(42,0,1,64);ctx.fillRect(86,0,1,64);
+    ctx.fillRect(14+lane*44,48,14,16);
+    ctx.strokeStyle='#fff';ctx.strokeRect(14+enemy*44,loy-16,14,16);
+    if(enemy==lane&&loy>50)endL();
+  }
+  ctx.fillText(String(lscore),2,8);
+},40);
+
 // ---------- video ----------
 let SEND=false,busy=false,sendingFrame=false;
 function toggleVideo(b){if(!ch){go('');return;}SEND=!SEND;
@@ -146,3 +212,4 @@ const extra=[['Meteor',LR],['Timing',JP],['Shooter',[LR[0],['FIRE','J'],LR[1]]],
 extra.forEach(([nm,keys],k)=>{const i=k+5;pads[i]=keys;
   btn(gl,nm,()=>{if(!ch){go('');return;}go('game?id='+(i+1));pad(i);});});
 </script>
+
