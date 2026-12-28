@@ -136,7 +136,21 @@ function frame(){
     if(en==lane&&oy>50)over=true;}
   jump=false;x.fillText(score,2,8);
 }
-setInterval(frame,40);
+setInterval(frame,40);const vl=document.createElement('input');
+vl.type='range';vl.min=0;vl.max=10;vl.value=localStorage.getItem('vol')||6;
+vl.onchange=()=>{localStorage.setItem('vol',vl.value);go('vol?v='+vl.value);};
+fp.before(document.createTextNode('Volume'),vl,document.createElement('br'));
+
+btn(fp,'Sleep Z z',()=>go('face?i=40'));
+const eyesN=['Dot','Cross','Dizzy','Squeeze','Star','Looking','Cry','Money'];
+const mouthN=['smile','wow','zigzag','grin'];
+eyesN.forEach((e,i)=>mouthN.forEach((m,j)=>btn(fp,e+' '+m,()=>go('face?i='+(8+i*4+j)))));
+
+const JP=[['TAP','J']],UD=pads[2];
+const extra=[['Meteor',LR],['Timing',JP],['Shooter',[LR[0],['FIRE','J'],LR[1]]],['Breakout',LR],
+  ['Stars',LR],['Cave',LR],['Goalie',LR],['Stack',JP],['Reflex',JP],['Fish',UD]];
+extra.forEach(([nm,keys],k)=>{const i=k+5;pads[i]=keys;
+  btn(gl,nm,()=>{if(!ch){go('');return;}go('game?id='+(i+1));pad(i);});});
 
 // ---------- video ----------
 let SEND=false,busy=false,sendingFrame=false;
