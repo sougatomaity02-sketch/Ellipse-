@@ -182,7 +182,6 @@ setInterval(()=>{
   last=Date.now();
   const W2=pic?128:64,H2=pic?64:32,N=W2*H2;
   const k=Math.min(W2/sw,H2/sh),w=sw*k,h=sh*k;
-  vx.clearRect(0,0,W2,H2);
   vx.drawImage(s,(W2-w)/2,(H2-h)/2,w,h);
   const p=vx.getImageData(0,0,W2,H2).data,bits=new Uint8Array(N/8);
   for(let i=0;i<N;i++)if(p[i*4]*.3+p[i*4+1]*.6+p[i*4+2]*.1>115)bits[i>>3]|=128>>(i&7);
@@ -200,7 +199,7 @@ setInterval(()=>{
     const u=new Uint8Array(258);u[0]=70;u[1]=m;u.set(bits.subarray(m*256,m*256+256),2);write(u);}
   q.then(()=>busy=false);
 },45);
-
+  
 // ---------- voice + reply ----------
 let rec=null,listening=false,talking=false,cur=-1,later=0;
 const gameWords=['catch','dino','flappy','pong','car','meteor','timing','shooter','breakout','stars','cave','goalie','stack','reflex','fish'];
