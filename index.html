@@ -3,56 +3,69 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ellipse</title>
 <style>
-body{font-family:sans-serif;text-align:center;background:#111;color:#fff}
-canvas{width:96%;max-width:500px;background:#000;border:2px solid #4cc9f0;touch-action:none;image-rendering:pixelated}
-button,input{margin:4px;padding:12px;font-size:16px;border:0;border-radius:10px}
-button{background:#4cc9f0;color:#000;user-select:none}
-input{width:85%}
-#joy button{padding:28px 36px;touch-action:none}
+:root{color-scheme:dark}
+body{font-family:system-ui,sans-serif;text-align:center;background:#07131f;color:#e8f6ff;max-width:540px;margin:auto;padding:8px}
+h2{font-size:34px;margin:8px}h3{margin:22px 0 6px;color:#7fe0ff}
+canvas{width:96%;background:#000;border:2px solid #4cc9f0;border-radius:12px;touch-action:none;image-rendering:pixelated}
+button,input,select{margin:4px;padding:12px;font-size:16px;border:0;border-radius:10px}
+button{background:#4cc9f0;color:#00111c;user-select:none}
+input[type=text],input:not([type]){width:85%}
+#joy button{padding:24px 32px;touch-action:none}
 </style>
 <h2>Ellipse</h2>
-<small>Visits are counted anonymously.</small>
+<small>Visits are counted anonymously.</small><br>
+<button id="cb">Connect Bluetooth</button>
 
-<h3>Device control</h3>
-<button id="cb" onclick="cstart()">Connect Bluetooth</button><br>
-<input id="tx" placeholder="Type text for screen (English)" maxlength="80">
-<button onclick="if(tx.value)go('msg?s='+tx.value)">Show text</button>
-<button id="mic">🎤 Voice</button><br>
-<input type="time" id="t">
-<button onclick="go('stop')">Alarm stop</button>
-<button onclick="alarmOff()">Alarm off</button>
-<input id="n" placeholder="Name (English)"><input type="date" id="d">
-<button onclick="go('wish')">Wish</button>
-<button onclick="go('clock')">Time</button><br>
-Volume <input type="range" id="vl" min="0" max="10"><br>
-<button onclick="fp.hidden=!fp.hidden">Face</button>
-<button onclick="gp.hidden=!gp.hidden">Game</button>
-<div id="fp" hidden></div>
-<div id="gp" hidden><div id="gl"></div><div id="joy"></div></div>
+<h3>Talk to Ellipse</h3>
+<input id="aq" placeholder="Ask Ellipse"><br>
+<button id="ab">Ask</button><button id="am">🎤 Hey Ellipse</button>
+<p id="ar" aria-live="polite"></p>
 
-<h3>Play on Phone</h3>
+<h3>Screen, alarm and wish</h3>
+<input id="tx" placeholder="Type text for screen (English)" maxlength="80"><button id="st">Show text</button><br>
+Alarm <input type="time" id="t"><button id="as">Stop ringing</button><button id="ao">Alarm off</button><br>
+<input id="n" placeholder="Name (English)"><input type="date" id="d"><br>
+<button id="wb">Wish</button><button id="kb">Time</button><br>
+Volume <input type="range" id="vl" min="0" max="10">
+
+<h3 id="tv">00:00</h3>
+<input id="mm" type="number" min="1" placeholder="Minutes"><br>
+<button id="ts">Start timer</button><button id="sw">Start stopwatch</button><button id="sx">Stop</button>
+
+<h3>Faces and games</h3>
+<button id="auto">Auto faces</button><br>
+<select id="f1"><option value="">Classic faces</option></select><select id="f2"><option value="">New faces</option></select><br>
+<select id="g1"><option value="">Classic games</option></select><select id="g2"><option value="">New games</option></select>
+<div id="joy"></div>
+
+<h3>Play on phone</h3>
 <div id="local"></div>
 <canvas id="c" width="128" height="64"></canvas>
-<p>Drag on the screen to move. In Dino Jump, tap to jump.</p>
+<p>Drag to move. In Dino Jump, tap to jump.</p>
 
-<h3>Video / Picture</h3>
+<h3>Video or picture</h3>
 <video id="v" playsinline style="display:none"></video>
 <canvas id="vc" width="128" height="64"></canvas><br>
-<input type="file" id="vf" accept="video/*,image/*">
-<p><button onclick="toggleVideo(this)">Play on OLED</button></p>
+<input type="file" id="vf" accept="video/*,image/*"><br>
+<button id="vb">Play on OLED</button>
 
 <script>
+const AI_URL=''; // Apps Script URL ekhane bosao
+
 try{let id=localStorage.getItem('uid');
   if(!id){id=Math.random().toString(36).slice(2);localStorage.setItem('uid',id);}
   fetch('https://script.google.com/macros/s/AKfycbxI7hLkh_yEOhxMO4cNxebMXiJAjryXd9x0RmqP9HvgJayiDtM0gKMa_Dxiq_UTBwbxPA/exec?type=web&id='+id,{mode:'no-cors'});}catch(e){}
+const load=k=>{try{return localStorage.getItem(k)||'';}catch(e){return '';}};
+const save=(k,x)=>{try{localStorage.setItem(k,x);}catch(e){}};
 
 // ---------- bluetooth ----------
 const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e',W='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 let ch=null,q=Promise.resolve();
 function write(u){q=q.then(()=>ch.writeValueWithResponse(u)).catch(()=>{});return q;}
-function go(s){if(!ch){alert('Press Connect Bluetooth first');return;}return write(new TextEncoder().encode(s));}
+function send(s){if(ch)return write(new TextEncoder().encode(s));}
+function go(s){if(!ch){alert('Press Connect Bluetooth first');return;}return send(s);}
 const wait=()=>new Promise(r=>setTimeout(r,200));
-async function cstart(){
+cb.onclick=async()=>{
   if(!navigator.bluetooth){alert('Open this page in Chrome (https)');return;}
   try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[S]}]});
     dev.addEventListener('gattserverdisconnected',()=>{ch=null;cb.textContent='Connect Bluetooth';});
@@ -60,67 +73,79 @@ async function cstart(){
     ch=await(await gatt.getPrimaryService(S)).getCharacteristic(W);
     cb.textContent='Connected';
   }catch(e){alert(e.message);return;}
-  await go('time?e='+Math.floor(Date.now()/1000));
-  if(t.value){await wait();await go('alarm?t='+t.value);}
-  if(n.value&&d.value){await wait();await go('bday?n='+n.value+'&d='+d.value);}
-}
-
-// ---------- alarm / birthday / volume ----------
-t.value=localStorage.getItem('al')||'';
-n.value=localStorage.getItem('bn')||'';
-d.value=localStorage.getItem('bd')||'';
-vl.value=localStorage.getItem('vol')||6;
-t.onchange=()=>{if(t.value){localStorage.setItem('al',t.value);go('alarm?t='+t.value);}};
-n.onchange=d.onchange=()=>{
-  localStorage.setItem('bn',n.value);localStorage.setItem('bd',d.value);
-  if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value);
+  await send('time?e='+Math.floor(Date.now()/1000));
+  if(t.value){await wait();await send('alarm?t='+t.value);}
+  if(n.value&&d.value){await wait();await send('bday?n='+n.value+'&d='+d.value);}
 };
-vl.onchange=()=>{localStorage.setItem('vol',vl.value);go('vol?v='+vl.value);};
-function alarmOff(){t.value='';localStorage.removeItem('al');go('off');}
 
-// ---------- faces ----------
+// ---------- text, alarm, wish, volume ----------
+t.value=load('al');n.value=load('bn');d.value=load('bd');vl.value=load('vol')||6;
+st.onclick=()=>{if(tx.value)go('msg?s='+tx.value);};
+t.onchange=()=>{if(t.value){save('al',t.value);go('alarm?t='+t.value);}};
+n.onchange=d.onchange=()=>{save('bn',n.value);save('bd',d.value);
+  if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value);};
+vl.onchange=()=>{save('vol',vl.value);go('vol?v='+vl.value);};
+as.onclick=()=>go('stop');
+ao.onclick=()=>{t.value='';save('al','');go('off');};
+wb.onclick=()=>go('wish');
+kb.onclick=()=>go('clock');
+
+// ---------- timer + stopwatch ----------
+let tid=0;
+const fmt=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const tick=s=>{tv.textContent=fmt(s);send('msg?s='+fmt(s));};
+const halt=()=>clearInterval(tid);
+function watch(){halt();const a=Date.now();tid=setInterval(()=>tick((Date.now()-a)/1000|0),1000);}
+function countdown(sec){if(!(sec>0))return;halt();const end=Date.now()+sec*1000;
+  tid=setInterval(()=>{const left=Math.max(0,Math.round((end-Date.now())/1000));tick(left);
+    if(!left){halt();send('vol?v='+vl.value);say('Time is up!');}},1000);}
+ts.onclick=()=>countdown(Math.round(mm.value*60));
+sw.onclick=watch;sx.onclick=halt;
+
+// ---------- faces + games ----------
 const btn=(box,text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b);return b;};
-const face=i=>go('face?i='+i);
-btn(fp,'Auto (all faces)',()=>face(-1));
 ['Normal','Happy','Sleepy','Wink','Love','Surprised','Angry','Sad',
  'Cute','Surprised Cute','Nervous','Joyful','Silly','Fainted','Hurt','Goofy',
  'Dizzy Smile','Dizzy','Confused','Crazy','Giggle','Yelling','Shy','Laughing',
  'Starstruck','Amazed','Excited','Super Happy','Curious','Wondering','Suspicious','Cheeky',
  'Happy Tears','Crying','Sobbing','Relieved','Rich','Money Shock','Greedy','Jackpot',
- 'Sleeping Z z'].forEach((nm,i)=>btn(fp,nm,()=>face(i)));
-let show=0;
-btn(fp,'Show all faces',()=>{if(!ch){go('');return;}clearInterval(show);let i=0;
-  show=setInterval(()=>{face(i++);if(i>40)clearInterval(show);},2000);});
-
-// ---------- games ----------
-const names=['Catch','Dino Jump','Flappy','Pong','Car Dodge'];
+ 'Sleeping Z z'].forEach((x,i)=>f1.add(new Option(x,i)));
 const LR=[['◀ Left','L'],['Right ▶','R']],JP=[['TAP','J']],UD=[['▲ Up','R'],['▼ Down','L']];
 const all=[['Catch',LR],['Dino Jump',[['JUMP','J']]],['Flappy',UD],['Pong',LR],['Car Dodge',LR],
  ['Meteor',LR],['Timing',JP],['Shooter',[LR[0],['FIRE','J'],LR[1]]],['Breakout',LR],
  ['Stars',LR],['Cave',LR],['Goalie',LR],['Stack',JP],['Reflex',JP],['Fish',UD]];
-let timer=0;
-const release=()=>clearInterval(timer);
-function pad(i){
+const kinds=[['Dodge',LR],['Catcher',LR],['Runner',JP],['Tunnel',UD],['Timing',JP]];
+for(let i=0;i<50;i++){f2.add(new Option('Face '+(i+1),i));
+  g2.add(new Option(kinds[i%5][0]+' '+((i/5|0)+1),i));}
+all.forEach(([x],i)=>g1.add(new Option(x,i)));
+let rep=0;
+const release=()=>clearInterval(rep);
+function pad(keys,hold,restart){
   release();joy.innerHTML='';
-  all[i][1].forEach(([label,key])=>{
+  keys.forEach(([label,key])=>{
     const b=btn(joy,label,null);
-    b.onpointerdown=()=>{release();go(key);
-      if(ch&&key!='J'&&i!=4)timer=setInterval(()=>go(key),150);};
+    b.onpointerdown=()=>{release();send(key);
+      if(hold&&key!='J')rep=setInterval(()=>send(key),150);};
     b.onpointerup=b.onpointercancel=b.onpointerleave=release;
   });
-  btn(joy,'↻ Restart',()=>go('game?id='+(i+1)));
+  btn(joy,'↻ Restart',()=>go(restart));
 }
-all.forEach(([nm],i)=>btn(gl,nm,()=>{if(!ch){go('');return;}go('game?id='+(i+1));pad(i);}));
-names.forEach((nm,i)=>btn(local,nm,()=>start(i+1)));
+function game1(i){const c1='game?id='+(i+1);go(c1);pad(all[i][1],i!=4,c1);}
+function game2(i){const c2='g2?id='+i;go(c2);pad(kinds[i%5][1],true,c2);}
+auto.onclick=()=>go('face?i=-1');
+f1.onchange=()=>{if(f1.value)go('face?i='+f1.value);};
+f2.onchange=()=>{if(f2.value)go('f2?i='+f2.value);};
+g1.onchange=()=>{if(g1.value)game1(+g1.value);};
+g2.onchange=()=>{if(g2.value)game2(+g2.value);};
 
 // ---------- play on phone ----------
 const ctx=c.getContext('2d');
 let lg=1,lscore=0,lpos=.5,lpx=64,lpy=40,lvy=0,lox=64,loy=0,ldx=2,ldy=2,lover=false,ljump=false;
 function start(g){
   lg=g;lscore=0;lover=false;ljump=false;lpos=.5;lpx=64;lpy=40;lvy=0;ldx=2;ldy=2;
-  lox=(g==2||g==3)?128:64;
-  loy=(g==3)?32:(g==4?10:0);
+  lox=(g==2||g==3)?128:64;loy=(g==3)?32:(g==4?10:0);
 }
+['Catch','Dino Jump','Flappy','Pong','Car Dodge'].forEach((x,i)=>btn(local,x,()=>start(i+1)));
 function endL(){lover=true;}
 function setPos(x){const r=c.getBoundingClientRect();
   if(r.width>0)lpos=Math.min(1,Math.max(0,(x-r.left)/r.width));}
@@ -129,14 +154,10 @@ c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')setPo
 setInterval(()=>{
   ctx.fillStyle='#000';ctx.fillRect(0,0,128,64);
   ctx.fillStyle='#fff';ctx.font='8px monospace';
-  if(lover){
-    ctx.fillText('GAME OVER',34,26);ctx.fillText('Score '+lscore,42,40);ctx.fillText('Tap to retry',28,54);
-    return;
-  }
+  if(lover){ctx.fillText('GAME OVER',34,26);ctx.fillText('Score '+lscore,42,40);ctx.fillText('Tap to retry',28,54);return;}
   if(lg==1){
     lpx=lpos*108;loy+=1.5+lscore*.1;
-    ctx.fillRect(lpx,58,20,4);
-    ctx.beginPath();ctx.arc(lox,loy,3,0,7);ctx.fill();
+    ctx.fillRect(lpx,58,20,4);ctx.beginPath();ctx.arc(lox,loy,3,0,7);ctx.fill();
     if(loy>56){if(lox>=lpx-3&&lox<=lpx+23){lscore++;loy=0;lox=5+Math.random()*118;}else endL();}
   }else if(lg==2){
     if(ljump&&lpy>=50)lvy=-6;ljump=false;
@@ -170,18 +191,18 @@ setInterval(()=>{
 
 // ---------- video + picture ----------
 let SEND=false,busy=false,pic=null,last=0;
-function toggleVideo(b){if(!ch){go('');return;}SEND=!SEND;
-  b.textContent=SEND?'Stop':'Play on OLED';if(!SEND){v.pause();go('face?i=-1');}else if(!pic)v.play();}
+vb.onclick=()=>{if(!ch){go('');return;}SEND=!SEND;
+  vb.textContent=SEND?'Stop':'Play on OLED';if(!SEND){v.pause();send('face?i=-1');}else if(!pic)v.play();};
 const vx=vc.getContext('2d',{willReadFrequently:true});
-vf.onchange=()=>{const f=vf.files[0];if(!f)return;const u=URL.createObjectURL(f);
-  if(f.type.startsWith('image')){v.pause();const m=new Image();m.onload=()=>{pic=m;last=0;};m.src=u;}
+vf.onchange=()=>{const file=vf.files[0];if(!file)return;const u=URL.createObjectURL(file);
+  if(file.type.startsWith('image')){v.pause();const m=new Image();m.onload=()=>{pic=m;last=0;};m.src=u;}
   else{pic=null;v.src=u;v.loop=true;v.volume=0.25;v.play();}};
 setInterval(()=>{
-  const s=pic||v,sw=pic?pic.width:v.videoWidth,sh=pic?pic.height:v.videoHeight;
-  if(busy||!sw||(!pic&&v.paused)||(pic&&Date.now()-last<1000))return;
+  const s=pic||v,sw0=pic?pic.width:v.videoWidth,sh=pic?pic.height:v.videoHeight;
+  if(busy||!sw0||(!pic&&v.paused)||(pic&&Date.now()-last<1000))return;
   last=Date.now();
   const W2=pic?128:64,H2=pic?64:32,N=W2*H2;
-  const k=Math.max(W2/sw,H2/sh),w=sw*k,h=sh*k;
+  const k=Math.max(W2/sw0,H2/sh),w=sw0*k,h=sh*k;
   vx.drawImage(s,(W2-w)/2,(H2-h)/2,w,h);
   const p=vx.getImageData(0,0,W2,H2).data,bits=new Uint8Array(N/8);
   for(let i=0;i<N;i++)if(p[i*4]*.3+p[i*4+1]*.6+p[i*4+2]*.1>115)bits[i>>3]|=128>>(i&7);
@@ -192,73 +213,66 @@ setInterval(()=>{
   vx.putImageData(out,0,0);
   if(!SEND||!ch)return;
   busy=true;
-  if(!pic){
-    const u=new Uint8Array(257);u[0]=72;u.set(bits,1);
+  if(!pic){const u=new Uint8Array(257);u[0]=72;u.set(bits,1);
     q=q.then(()=>ch.writeValueWithoutResponse(u)).catch(()=>{});
   }else for(let m=0;m<4;m++){
     const u=new Uint8Array(258);u[0]=70;u[1]=m;u.set(bits.subarray(m*256,m*256+256),2);write(u);}
   q.then(()=>busy=false);
 },45);
 
-// ---------- voice + reply ----------
-let rec=null,listening=false,talking=false,cur=-1,later=0;
-const gameWords=['catch','dino','flappy','pong','car','meteor','timing','shooter','breakout','stars','cave','goalie','stack','reflex','fish'];
-const faceWords={happy:1,sleepy:2,wink:3,love:4,surprised:5,angry:6,sad:7,cute:8,nervous:10,silly:12,dizzy:17,crazy:19,shy:22,excited:26,crying:33,money:37,sleep:40};
-
-function reply(text,then){
-  clearTimeout(later);
-  go('msg?s='+text);          // screen-e lekha
-  go('vol?v='+vl.value);      // buzzer beep
-  if(window.speechSynthesis){ // phone kotha bolbe
-    talking=true;
-    const u=new SpeechSynthesisUtterance(text);u.lang='en-IN';u.pitch=1.6;
-    u.onend=u.onerror=()=>setTimeout(()=>talking=false,300);
-    speechSynthesis.cancel();speechSynthesis.speak(u);
-    setTimeout(()=>talking=false,4000);
-  }
-  if(then)later=setTimeout(then,1800);
+// ---------- talk + AI ----------
+let talking=false,on=false,awake=0,unmute=0;
+function say(text){
+  ar.textContent=text;send('msg?s='+text.slice(0,120));
+  if(!window.speechSynthesis)return;
+  talking=true;clearTimeout(unmute);
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-IN';
+  u.onend=u.onerror=()=>unmute=setTimeout(()=>talking=false,300);
+  speechSynthesis.cancel();speechSynthesis.speak(u);
+  unmute=setTimeout(()=>talking=false,9000);
 }
-function playGame(i){
-  cur=i;gp.hidden=false;pad(i);
-  reply("Let's play "+all[i][0],()=>go('game?id='+(i+1)));
+async function ask(text){
+  const s=text.toLowerCase().trim(),num=+(s.match(/\d+/)||[0])[0];
+  if(s.includes('stopwatch'))return s.includes('stop ')?halt():watch();
+  if(s.includes('timer'))return s.includes('stop')?halt():countdown(num*(s.includes('second')?1:60));
+  if(/^game \d+$/.test(s)&&num>=1&&num<=50)return game2(num-1);
+  if(/^face \d+$/.test(s)&&num>=1&&num<=50)return go('f2?i='+(num-1));
+  if(/^(left|right|up|down|jump|fire|tap)$/.test(s))return send(/left|down/.test(s)?'L':/right|up/.test(s)?'R':'J');
+  if(s=='stop'){halt();return send('stop');}
+  if(!AI_URL){say('The AI link is not added yet');return;}
+  ar.textContent='Thinking...';
+  try{const res=await fetch(AI_URL+'?q='+encodeURIComponent(text));
+    const [reply,cmd]=(await res.text()).split('|');
+    if(!res.ok||reply.trim().startsWith('<'))throw 0;
+    say(reply.trim());
+    const c3=(cmd||'').trim();
+    if(/^(f2\?i=\d+|g2\?id=\d+|clock|wish|stop)$/.test(c3))setTimeout(()=>send(c3),4000);
+  }catch(e){say('The AI is busy. Please try again.');}
 }
-function hear(s){
-  tx.value=s;
-  const w=s.replace(/[^a-z0-9 ]/g,'').split(/\s+/),has=a=>w.includes(a);
-  if(w[0]=='say'||w[0]=='write'){go('msg?s='+w.slice(1).join(' '));return;}
-  let moved=false;
-  for(const a of w){
-    const key=a=='left'||a=='down'?'L':a=='right'||a=='up'?'R':['jump','tap','fire'].includes(a)?'J':'';
-    if(key){go(key);if(key!='J')go(key);moved=true;}
-  }
-  if(moved)return;
-  const i=gameWords.findIndex(has);
-  if(i>=0){playGame(i);return;}
-  if(has('game')){playGame(Math.floor(Math.random()*15));return;}
-  if(has('restart')&&cur>=0){playGame(cur);return;}
-  if(has('stop')){go('stop');reply('OK, stopped',()=>go('face?i=-1'));return;}
-  if(has('time')){reply('OK! Here is the time',()=>go('clock'));return;}
-  if(has('birthday')){reply('Happy birthday!',()=>go('wish'));return;}
-  if(s.includes('how are you')){reply('I am happy!',()=>face(1));return;}
-  if(s.includes('your name')){reply('I am Ellipse');return;}
-  if(has('thank')||has('thanks')){reply('You are welcome',()=>face(4));return;}
-  if(s.includes('good night')){reply('Good night!',()=>face(40));return;}
-  const f=Object.keys(faceWords).find(has);
-  if(f){reply('OK!',()=>face(faceWords[f]));return;}
-  if(has('face')){reply('OK!',()=>face(-1));return;}
-  if(has('hi')||has('hey')||has('hello')||has('ellipse'))reply('Hi!',()=>face(1));
-}
-mic.onclick=()=>{
-  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ab.onclick=()=>{if(aq.value.trim())ask(aq.value);};
+aq.onkeydown=e=>{if(e.key=='Enter')ab.onclick();};
+const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+const micOff=()=>{on=false;am.textContent='🎤 Hey Ellipse';};
+am.onclick=()=>{
   if(!R){alert('Voice needs Chrome');return;}
-  if(!ch){go('');return;}
-  if(listening){listening=false;rec.stop();mic.textContent='🎤 Voice';return;}
-  listening=true;mic.textContent='Listening... (tap to stop)';
-  rec=new R();rec.lang='en-IN';rec.continuous=true;
-  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)
-    if(e.results[i].isFinal&&!talking)hear(e.results[i][0].transcript.trim().toLowerCase());};
-  rec.onerror=e=>{if(e.error=='not-allowed'){listening=false;mic.textContent='🎤 Voice';}};
-  rec.onend=()=>{if(listening)rec.start();};
+  if(on){micOff();rec.stop();return;}
+  on=true;am.textContent='Listening... (tap to stop)';
+  rec=new R();rec.lang='en-IN';rec.continuous=true;rec.maxAlternatives=5;
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){
+    if(!e.results[i].isFinal||talking)continue;
+    const list=[...e.results[i]].map(a=>a.transcript.trim().toLowerCase());
+    const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips|a lips|lips)\b/;
+    const hit=list.find(x=>WAKE.test(x));
+    let s;
+    if(hit){s=hit.split(WAKE).pop().trim();
+      if(!s){awake=Date.now()+8000;say('Yes?');continue;}}
+    else if(Date.now()<awake)s=list[0];
+    else continue;
+    awake=0;ask(s);
+  }};
+  rec.onerror=e=>{if(e.error=='not-allowed')micOff();};
+  rec.onend=()=>{if(on)rec.start();};
   rec.start();
 };
-</script>
+                                  </script>
