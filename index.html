@@ -9,7 +9,7 @@ h2{font-size:34px;margin:8px}h3{margin:22px 0 6px;color:#7fe0ff}
 canvas{width:96%;background:#000;border:2px solid #4cc9f0;border-radius:12px;touch-action:none;image-rendering:pixelated}
 button,input,select{margin:4px;padding:12px;font-size:16px;border:0;border-radius:10px}
 button{background:#4cc9f0;color:#00111c;user-select:none}
-input[type=text],input:not([type]){width:85%}
+input:not([type]){width:85%}
 #joy button{padding:24px 32px;touch-action:none}
 </style>
 <h2>Ellipse</h2>
@@ -50,8 +50,6 @@ Volume <input type="range" id="vl" min="0" max="10">
 <button id="vb">Play on OLED</button>
 
 <script>
-const AI_URL=''; // Apps Script URL ekhane bosao
-
 try{let id=localStorage.getItem('uid');
   if(!id){id=Math.random().toString(36).slice(2);localStorage.setItem('uid',id);}
   fetch('https://script.google.com/macros/s/AKfycbxI7hLkh_yEOhxMO4cNxebMXiJAjryXd9x0RmqP9HvgJayiDtM0gKMa_Dxiq_UTBwbxPA/exec?type=web&id='+id,{mode:'no-cors'});}catch(e){}
@@ -220,7 +218,7 @@ setInterval(()=>{
   q.then(()=>busy=false);
 },45);
 
-// ---------- talk + AI ----------
+// ---------- talk ----------
 let talking=false,on=false,awake=0,unmute=0;
 function say(text){
   ar.textContent=text;send('msg?s='+text.slice(0,120));
@@ -231,7 +229,32 @@ function say(text){
   speechSynthesis.cancel();speechSynthesis.speak(u);
   unmute=setTimeout(()=>talking=false,9000);
 }
-async function ask(text){
+const pick=a=>a[Math.random()*a.length|0];
+function brain(s){
+  const m=s.match(/(\d+)\s*(plus|\+|minus|-|into|times|x|\*|divided by|\/)\s*(\d+)/);
+  if(m){const a=+m[1],b=+m[3],o=m[2];
+    const r=/plus|\+/.test(o)?a+b:/minus|-/.test(o)?a-b:/divided|\//.test(o)?a/b:a*b;
+    return 'The answer is '+(Number.isFinite(r)?Math.round(r*100)/100:'not possible');}
+  const list=[
+    [/\btime\b/,()=>'It is '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})],
+    [/\b(date|day|today)\b/,()=>'Today is '+new Date().toDateString()],
+    [/how are you/,['I am great! How are you?','Super happy today!']],
+    [/your name|who are you/,['I am Ellipse, your robot friend']],
+    [/\b(hi|hello|hey)\b/,['Hello!','Hi there!']],
+    [/good morning/,['Good morning! Have a nice day']],
+    [/good night/,['Good night! Sleep well']],
+    [/joke/,['Why did the computer sneeze? It had a virus!','Why was six afraid of seven? Because seven ate nine!']],
+    [/\bsad\b|not happy/,['I am here for you. You can also talk to someone you trust']],
+    [/thank/,['You are welcome!']],
+    [/\bbye\b/,['Bye! See you soon']],
+    [/coin|toss/,['Heads!','Tails!']],
+    [/dice/,['You got 1','You got 2','You got 3','You got 4','You got 5','You got 6']]
+  ];
+  const hit=list.find(x=>x[0].test(s));
+  if(!hit)return 'I am still learning that. Ask me time, math or a joke';
+  return typeof hit[1]=='function'?hit[1]():pick(hit[1]);
+}
+function ask(text){
   const s=text.toLowerCase().trim(),num=+(s.match(/\d+/)||[0])[0];
   if(s.includes('stopwatch'))return s.includes('stop ')?halt():watch();
   if(s.includes('timer'))return s.includes('stop')?halt():countdown(num*(s.includes('second')?1:60));
@@ -239,15 +262,7 @@ async function ask(text){
   if(/^face \d+$/.test(s)&&num>=1&&num<=50)return go('f2?i='+(num-1));
   if(/^(left|right|up|down|jump|fire|tap)$/.test(s))return send(/left|down/.test(s)?'L':/right|up/.test(s)?'R':'J');
   if(s=='stop'){halt();return send('stop');}
-  if(!AI_URL){say('The AI link is not added yet');return;}
-  ar.textContent='Thinking...';
-  try{const res=await fetch(AI_URL+'?q='+encodeURIComponent(text));
-    const [reply,cmd]=(await res.text()).split('|');
-    if(!res.ok||reply.trim().startsWith('<'))throw 0;
-    say(reply.trim());
-    const c3=(cmd||'').trim();
-    if(/^(f2\?i=\d+|g2\?id=\d+|clock|wish|stop)$/.test(c3))setTimeout(()=>send(c3),4000);
-  }catch(e){say('The AI is busy. Please try again.');}
+  say(brain(s));
 }
 ab.onclick=()=>{if(aq.value.trim())ask(aq.value);};
 aq.onkeydown=e=>{if(e.key=='Enter')ab.onclick();};
