@@ -1,208 +1,183 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ellipse</title>
 <style>
 :root{color-scheme:dark}
 body{font-family:system-ui,sans-serif;text-align:center;background:#07131f;color:#e8f6ff;max-width:540px;margin:auto;padding:8px}
 h2{font-size:34px;margin:8px}h3{margin:22px 0 6px;color:#7fe0ff}
 canvas{width:96%;background:#000;border:2px solid #4cc9f0;border-radius:12px;touch-action:none;image-rendering:pixelated}
-#vc{max-width:384px;touch-action:auto}
 button,input,select{margin:4px;padding:12px;font-size:16px;border:0;border-radius:10px}
 button{background:#4cc9f0;color:#00111c;user-select:none}
-input:not([type]){width:85%}
+.w{width:85%}#vc{max-width:384px;touch-action:auto}
 #joy button{padding:24px 32px;touch-action:none}
+#bd{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-width:400px;margin:auto;background:#222}
+#bd button{margin:0;padding:0;aspect-ratio:1;border-radius:0;font-size:32px;text-shadow:0 0 3px #000,0 0 3px #000}
+#bbox{font-size:24px;font-weight:bold;margin:12px}
+.party{animation:dance .8s infinite alternate}
+@keyframes dance{from{transform:rotate(-6deg) scale(.9);color:#ffd166}to{transform:rotate(6deg) scale(1.15);color:#ff5da2}}
 </style>
-<h2>Ellipse</h2>
-
+<h2>Ellipse</h2><div id="bbox"></div>
 <button id="cb">Connect Bluetooth</button>
-
-<h3>Talk to Ellipse</h3>
-<button id="am">🎤 Hey Ellipse</button>
-<p id="ar" aria-live="polite"></p>
-
+<h3>Talk to Ellipse</h3><button id="am">🎤 Hey Ellipse</button><p id="ar"></p>
 <h3>Screen, alarm and wish</h3>
-<input id="tx" placeholder="Type text for screen (English)" maxlength="80"><button id="st">Show text</button><br>
+<input id="tx" class="w" placeholder="Type text for screen (English)" maxlength="80"><button id="st">Show text</button><br>
 Alarm <input type="time" id="t" autocomplete="off"><button id="as">Stop ringing</button><button id="ao">Alarm off</button><br>
 <input id="n" placeholder="Name (English)"><input type="date" id="d"><br>
 <button id="wb">Wish</button><button id="kb">Time</button><br>
 Volume <input type="range" id="vl" min="0" max="10">
-
 <h3 id="tv">00:00</h3>
-<input id="mm" type="number" min="1" placeholder="Minutes"><br>
-<button id="ts">Start timer</button><button id="sw">Start stopwatch</button><button id="sx">Stop</button>
-
-<h3>Faces and games</h3>
-<button id="auto">Auto faces</button><br>
-<select id="f1"><option value="">Classic faces</option></select><select id="f2"><option value="">New faces</option></select><br>
-<select id="g1"><option value="">Classic games</option></select><select id="g2"><option value="">New games</option></select>
-<div id="joy"></div>
-
-<h3>Play on phone</h3>
-<div id="local"></div>
-<canvas id="c" width="128" height="64"></canvas>
-<p>Drag to move. In Dino Jump, tap to jump.</p>
-
-<h3>Video or picture</h3>
-<video id="v" playsinline style="display:none"></video>
-<canvas id="vc" width="128" height="64"></canvas><br>
-Zoom <input type="range" id="vz" min="0" max="100" value="0"><br>
-<input type="file" id="vf" accept="video/*,image/*"><br>
-<button id="vb">Play on OLED</button>
-
+<input id="mm" type="number" min="0" placeholder="Minutes"><input id="se" type="number" min="0" placeholder="Seconds"><div id="tm"></div>
+<h3>Faces and games</h3><button id="auto">Auto faces</button><br>
+<select id="f1"><option value="">All faces</option></select><br>
+<select id="g1"><option value="">All games</option></select><select id="lv"></select><div id="joy"></div>
+<h3>Play on phone</h3><div id="local"></div><canvas id="c" width="128" height="64"></canvas>
+<h3>Video or picture</h3><video id="v" playsinline style="display:none"></video>
+<canvas id="vc" width="128" height="64"></canvas><br>Zoom <input type="range" id="vz" value="0"><br>
+<input type="file" id="vf" accept="video/*,image/*"><br><button id="vb">Play on OLED</button>
+<h3>Reminder and more</h3><input id="rt" class="w" placeholder="Reminder (English)"><input id="rm" type="number" min="1" placeholder="Minutes"><div id="ex"></div>
+<h3>Quiz</h3><p id="qq"></p><div id="qa"></div><button id="qn">New quiz</button>
+<h3>Gaan (YouTube)</h3><input id="find" class="w" placeholder="Gaan er nam ba YouTube link"><div id="mu"></div>
+<iframe id="yt" hidden allow="autoplay; encrypted-media; fullscreen" style="width:100%;aspect-ratio:16/9;border:0"></iframe>
+<h3>Chess</h3><p id="info">New game tipe chalu koro</p><div id="bd" hidden></div><p id="hist"></p>
+<select id="pro"><option value="q">Promote: Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select><div id="cc"></div>
+<style>[hidden]{display:none!important}</style>
 <script>
+const btn=(box,text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b);return b;};
 const load=k=>{try{return localStorage.getItem(k)||'';}catch(e){return '';}};
 const save=(k,x)=>{try{localStorage.setItem(k,x);}catch(e){}};
+const pick=a=>a[Math.random()*a.length|0];
 
-// ---------- bluetooth ----------
+// bluetooth
 const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e',W='6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 let ch=null,q=Promise.resolve();
-function write(u){q=q.then(()=>ch.writeValueWithResponse(u)).catch(()=>{});return q;}
-function send(s){if(ch)return write(new TextEncoder().encode(s));}
-function go(s){if(!ch){alert('Press Connect Bluetooth first');return;}return send(s);}
+const write=u=>q=q.then(()=>ch.writeValueWithResponse(u)).catch(()=>{});
+const send=s=>{if(ch)return write(new TextEncoder().encode(s));};
+const go=s=>{if(!ch){alert('Press Connect Bluetooth first');return;}return send(s);};
 const wait=()=>new Promise(r=>setTimeout(r,200));
 cb.onclick=async()=>{
   if(!navigator.bluetooth){alert('Open this page in Chrome (https)');return;}
   try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[S]}]});
     dev.addEventListener('gattserverdisconnected',()=>{ch=null;cb.textContent='Connect Bluetooth';});
-    const gatt=await dev.gatt.connect();
-    ch=await(await gatt.getPrimaryService(S)).getCharacteristic(W);
-    cb.textContent='Connected';
+    const g=await dev.gatt.connect();
+    ch=await(await g.getPrimaryService(S)).getCharacteristic(W);cb.textContent='Connected';
   }catch(e){alert(e.message);return;}
   await send('time?e='+Math.floor(Date.now()/1000));
   if(t.value&&t.value!='00:00'){await wait();await send('alarm?t='+t.value);}
   if(n.value&&d.value){await wait();await send('bday?n='+n.value+'&d='+d.value);}
 };
 
-// ---------- text, alarm, wish, volume ----------
+// text, alarm, wish
 t.value='00:00';n.value=load('bn');d.value=load('bd');vl.value=load('vol')||6;
 st.onclick=()=>{if(tx.value)go('msg?s='+tx.value);};
 t.onchange=()=>{if(t.value)go('alarm?t='+t.value);};
-n.onchange=d.onchange=()=>{save('bn',n.value);save('bd',d.value);
-  if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value);};
+n.onchange=d.onchange=()=>{save('bn',n.value);save('bd',d.value);if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value);};
 vl.onchange=()=>{save('vol',vl.value);go('vol?v='+vl.value);};
-as.onclick=()=>go('stop');
-ao.onclick=()=>{t.value='00:00';go('off');};
-wb.onclick=()=>go('wish');
-kb.onclick=()=>go('clock');
+as.onclick=()=>go('stop');ao.onclick=()=>{t.value='00:00';go('off');};
+wb.onclick=()=>go('wish');kb.onclick=()=>go('clock');
 
-// ---------- timer + stopwatch ----------
-let tid=0;
+// timer
+let tid=0,mode=0,ms=0,mark=0,paused=false;
 const fmt=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 const tick=s=>{tv.textContent=fmt(s);send('msg?s='+fmt(s));};
-const halt=()=>clearInterval(tid);
-function watch(){halt();const a=Date.now();tid=setInterval(()=>tick((Date.now()-a)/1000|0),1000);}
-function countdown(sec){if(!(sec>0))return;halt();const end=Date.now()+sec*1000;
-  tid=setInterval(()=>{const left=Math.max(0,Math.round((end-Date.now())/1000));tick(left);
-    if(!left){halt();send('vol?v='+vl.value);say('Time is up!');}},1000);}
-ts.onclick=()=>countdown(Math.round(mm.value*60));
-sw.onclick=watch;sx.onclick=halt;
+function halt(){clearInterval(tid);mode=0;paused=false;}
+function run(){mark=Date.now();let shown=-1;clearInterval(tid);
+  tid=setInterval(()=>{const p=Date.now()-mark,s=mode<0?Math.max(0,Math.ceil((ms-p)/1000)):Math.floor((ms+p)/1000);
+    if(s!=shown){shown=s;tick(s);}
+    if(mode<0&&!s){halt();send('vol?v='+vl.value);say('Time is up!');}},200);}
+function countdown(sec){if(!(sec>0))return;halt();mode=-1;ms=sec*1000;run();}
+function watch(){halt();mode=1;ms=0;run();}
+function pause(){if(!mode||paused)return;clearInterval(tid);ms+=mode*(Date.now()-mark);paused=true;}
+function resume(){if(paused){paused=false;run();}}
+const reset=()=>{halt();tick(0);};
+[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['⏵ Resume',resume],['↺ Reset',reset],
+ ...[1,5,10,15,30].map(m=>[m+' min',()=>countdown(m*60)])].forEach(([x,f])=>btn(tm,x,f));
 
-// ---------- faces + games ----------
-const btn=(box,text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b);return b;};
-['Normal','Happy','Sleepy','Wink','Love','Surprised','Angry','Sad',
- 'Cute','Surprised Cute','Nervous','Joyful','Silly','Fainted','Hurt','Goofy',
- 'Dizzy Smile','Dizzy','Confused','Crazy','Giggle','Yelling','Shy','Laughing',
- 'Starstruck','Amazed','Excited','Super Happy','Curious','Wondering','Suspicious','Cheeky',
- 'Happy Tears','Crying','Sobbing','Relieved','Rich','Money Shock','Greedy','Jackpot',
- 'Sleeping Z z'].forEach((x,i)=>f1.add(new Option(x,i)));
+// faces and games
+('Normal,Happy,Sleepy,Wink,Love,Surprised,Angry,Sad,Cute,Surprised Cute,Nervous,Joyful,Silly,Fainted,Hurt,Goofy,Dizzy Smile,Dizzy,Confused,Crazy,Giggle,Yelling,Shy,Laughing,'+
+'Starstruck,Amazed,Excited,Super Happy,Curious,Wondering,Suspicious,Cheeky,Happy Tears,Crying,Sobbing,Relieved,Rich,Money Shock,Greedy,Jackpot,Sleeping Z z').split(',').forEach((x,i)=>f1.add(new Option(x,i)));
+for(let i=0;i<50;i++)f1.add(new Option('Face '+(42+i),'n'+i));
+auto.onclick=()=>go('face?i=-1');
+f1.onchange=()=>{const x=f1.value;if(x)go(x[0]=='n'?'f2?i='+x.slice(1):'face?i='+x);};
 const LR=[['◀ Left','L'],['Right ▶','R']],JP=[['TAP','J']],UD=[['▲ Up','R'],['▼ Down','L']];
-const all=[['Catch',LR],['Dino Jump',[['JUMP','J']]],['Flappy',UD],['Pong',LR],['Car Dodge',LR],
- ['Meteor',LR],['Timing',JP],['Shooter',[LR[0],['FIRE','J'],LR[1]]],['Breakout',LR],
- ['Stars',LR],['Cave',LR],['Goalie',LR],['Stack',JP],['Reflex',JP],['Fish',UD]];
+const all=[['Catch',LR],['Dino Jump',[['JUMP','J']]],['Flappy',UD],['Pong',LR],['Car Dodge',LR],['Meteor',LR],['Timing',JP],
+ ['Shooter',[LR[0],['FIRE','J'],LR[1]]],['Breakout',LR],['Stars',LR],['Cave',LR],['Goalie',LR],['Stack',JP],['Reflex',JP],['Fish',UD]];
 const kinds=[['Dodge',LR],['Catcher',LR],['Runner',JP],['Tunnel',UD],['Timing',JP]];
-for(let i=0;i<50;i++){f2.add(new Option('Face '+(i+1),i));
-  g2.add(new Option(kinds[i%5][0]+' '+((i/5|0)+1),i));}
 all.forEach(([x],i)=>g1.add(new Option(x,i)));
+kinds.forEach(([x],i)=>g1.add(new Option(x+' (levels)','k'+i)));
+for(let i=0;i<10;i++)lv.add(new Option('Level '+(i+1),i));
 let rep=0;
 const release=()=>clearInterval(rep);
 function pad(keys,hold,restart){
   release();joy.innerHTML='';
-  keys.forEach(([label,key])=>{
-    const b=btn(joy,label,null);
-    b.onpointerdown=()=>{release();send(key);
-      if(hold&&key!='J')rep=setInterval(()=>send(key),150);};
-    b.onpointerup=b.onpointercancel=b.onpointerleave=release;
-  });
+  keys.forEach(([label,key])=>{const b=btn(joy,label);
+    b.onpointerdown=()=>{release();send(key);if(hold&&key!='J')rep=setInterval(()=>send(key),150);};
+    b.onpointerup=b.onpointercancel=b.onpointerleave=release;});
   btn(joy,'↻ Restart',()=>go(restart));
 }
 function game1(i){const c1='game?id='+(i+1);go(c1);pad(all[i][1],i!=4,c1);}
 function game2(i){const c2='g2?id='+i;go(c2);pad(kinds[i%5][1],true,c2);}
-auto.onclick=()=>go('face?i=-1');
-f1.onchange=()=>{if(f1.value)go('face?i='+f1.value);};
-f2.onchange=()=>{if(f2.value)go('f2?i='+f2.value);};
-g1.onchange=()=>{if(g1.value)game1(+g1.value);};
-g2.onchange=()=>{if(g2.value)game2(+g2.value);};
+g1.onchange=lv.onchange=()=>{const x=g1.value;if(x)x[0]=='k'?game2(+lv.value*5+ +x.slice(1)):game1(+x);};
 
-// ---------- play on phone ----------
+// play on phone
 const ctx=c.getContext('2d');
-let lg=1,lscore=0,lpos=.5,lpx=64,lpy=40,lvy=0,lox=64,loy=0,ldx=2,ldy=2,lover=false,ljump=false;
-function start(g){
-  lg=g;lscore=0;lover=false;ljump=false;lpos=.5;lpx=64;lpy=40;lvy=0;ldx=2;ldy=2;
-  lox=(g==2||g==3)?128:64;loy=(g==3)?32:(g==4?10:0);
-}
+let playing=false,lg,score,pos,px,py,vy,ox,oy,dx,dy,over,jump;
+function start(g){playing=true;lg=g;score=0;over=jump=false;pos=.5;px=64;py=40;vy=0;dx=dy=2;
+  ox=g==2||g==3?128:64;oy=g==3?32:g==4?10:0;}
 ['Catch','Dino Jump','Flappy','Pong','Car Dodge'].forEach((x,i)=>btn(local,x,()=>start(i+1)));
-function endL(){lover=true;}
-function setPos(x){const r=c.getBoundingClientRect();
-  if(r.width>0)lpos=Math.min(1,Math.max(0,(x-r.left)/r.width));}
-c.addEventListener('pointerdown',e=>{setPos(e.clientX);if(lg==2)ljump=true;if(lover)start(lg);});
-c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')setPos(e.clientX);});
+btn(local,'⏹ Stop',()=>playing=false);
+const setPos=x=>{const r=c.getBoundingClientRect();if(r.width)pos=Math.min(1,Math.max(0,(x-r.left)/r.width));};
+c.onpointerdown=e=>{setPos(e.clientX);if(lg==2)jump=true;if(playing&&over)start(lg);};
+c.onpointermove=e=>{if(e.buttons||e.pointerType=='touch')setPos(e.clientX);};
+const box=(x,y,w,h)=>ctx.fillRect(x,y,w,h),text=(s,x,y)=>ctx.fillText(s,x,y);
+const ball=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();};
 setInterval(()=>{
-  ctx.fillStyle='#000';ctx.fillRect(0,0,128,64);
-  ctx.fillStyle='#fff';ctx.font='8px monospace';
-  if(lover){ctx.fillText('GAME OVER',34,26);ctx.fillText('Score '+lscore,42,40);ctx.fillText('Tap to retry',28,54);return;}
+  ctx.fillStyle='#000';box(0,0,128,64);ctx.fillStyle='#fff';ctx.font='8px monospace';
+  if(!playing)return text('Tap a game to start',18,34);
+  if(over){text('GAME OVER',34,26);text('Score '+score,42,40);text('Tap to retry',28,54);return;}
   if(lg==1){
-    lpx=lpos*108;loy+=1.5+lscore*.1;
-    ctx.fillRect(lpx,58,20,4);ctx.beginPath();ctx.arc(lox,loy,3,0,7);ctx.fill();
-    if(loy>56){if(lox>=lpx-3&&lox<=lpx+23){lscore++;loy=0;lox=5+Math.random()*118;}else endL();}
+    px=pos*108;oy+=1.5+score*.1;box(px,58,20,4);ball(ox,oy,3);
+    if(oy>56){if(ox>=px-3&&ox<=px+23){score++;oy=0;ox=5+Math.random()*118;}else over=true;}
   }else if(lg==2){
-    if(ljump&&lpy>=50)lvy=-6;ljump=false;
-    lvy+=.5;lpy+=lvy;if(lpy>50){lpy=50;lvy=0;}
-    lox-=3+lscore*.1;if(lox<0){lox=128;lscore++;}
-    ctx.fillRect(0,62,128,1);ctx.fillRect(16,lpy,10,12);ctx.fillRect(lox,50,6,12);
-    if(lox<26&&lox>10&&lpy>38)endL();
+    if(jump&&py>=50)vy=-6;jump=false;vy+=.5;py+=vy;if(py>50){py=50;vy=0;}
+    ox-=3+score*.1;if(ox<0){ox=128;score++;}
+    box(0,62,128,1);box(16,py,10,12);box(ox,50,6,12);
+    if(ox<26&&ox>10&&py>38)over=true;
   }else if(lg==3){
-    lpy+=(lpos*58-lpy)*.3;lox-=2;
-    if(lox<-10){lox=128;loy=18+Math.random()*28;lscore++;}
-    const bird=61-lpy;
-    ctx.beginPath();ctx.arc(20,bird,3,0,7);ctx.fill();
-    ctx.fillRect(lox,0,10,loy-14);ctx.fillRect(lox,loy+14,10,64);
-    if(lox<23&&lox+10>17&&(bird<loy-11||bird>loy+11))endL();
+    py+=(pos*58-py)*.3;ox-=2;
+    if(ox<-10){ox=128;oy=18+Math.random()*28;score++;}
+    const bird=61-py;ball(20,bird,3);box(ox,0,10,oy-14);box(ox,oy+14,10,64);
+    if(ox<23&&ox>7&&(bird<oy-11||bird>oy+11))over=true;
   }else if(lg==4){
-    lpx=lpos*104;lox+=ldx;loy+=ldy;
-    if(lox<2||lox>126)ldx=-ldx;if(loy<2)ldy=-ldy;
-    ctx.fillRect(lpx,60,24,3);ctx.beginPath();ctx.arc(lox,loy,2,0,7);ctx.fill();
-    if(loy>=58&&ldy>0){if(lpx-2<=lox&&lox<=lpx+26){ldy=-ldy;lscore++;}else endL();}
+    px=pos*104;ox+=dx;oy+=dy;if(ox<2||ox>126)dx=-dx;if(oy<2)dy=-dy;
+    box(px,60,24,3);ball(ox,oy,2);
+    if(oy>=58&&dy>0){if(px-2<=ox&&ox<=px+26){dy=-dy;score++;}else over=true;}
   }else{
-    const lane=Math.min(2,Math.floor(lpos*3)),enemy=Math.floor(lox)%3;
-    loy+=2+lscore*.15;
-    if(loy>64){loy=0;lox=Math.floor(Math.random()*3);lscore++;}
-    ctx.fillRect(42,0,1,64);ctx.fillRect(86,0,1,64);
-    ctx.fillRect(14+lane*44,48,14,16);
-    ctx.strokeStyle='#fff';ctx.strokeRect(14+enemy*44,loy-16,14,16);
-    if(enemy==lane&&loy>50)endL();
+    const lane=Math.min(2,pos*3|0),enemy=(ox|0)%3;
+    oy+=2+score*.15;if(oy>64){oy=0;ox=Math.random()*3|0;score++;}
+    box(42,0,1,64);box(86,0,1,64);box(14+lane*44,48,14,16);
+    ctx.strokeStyle='#fff';ctx.strokeRect(14+enemy*44,oy-16,14,16);
+    if(enemy==lane&&oy>50)over=true;
   }
-  ctx.fillText(String(lscore),2,8);
+  text(score,2,8);
 },40);
 
-// ---------- video + picture ----------
+// video and picture
 let SEND=false,busy=false,pic=null,last=0;
-vb.onclick=()=>{if(!ch){go('');return;}SEND=!SEND;
-  vb.textContent=SEND?'Stop':'Play on OLED';if(!SEND){v.pause();send('face?i=-1');}else if(!pic)v.play();};
 const vx=vc.getContext('2d',{willReadFrequently:true});
+vb.onclick=()=>{if(!ch){go('');return;}SEND=!SEND;vb.textContent=SEND?'Stop':'Play on OLED';
+  if(!SEND){v.pause();send('face?i=-1');}else if(!pic)v.play();};
 vz.oninput=()=>last=0;
-vf.onchange=()=>{const file=vf.files[0];if(!file)return;const u=URL.createObjectURL(file);
-  if(file.type.startsWith('image')){v.pause();const m=new Image();m.onload=()=>{pic=m;last=0;};m.src=u;}
-  else{pic=null;v.src=u;v.loop=true;v.volume=0.25;v.play();}};
+vf.onchange=()=>{const f=vf.files[0];if(!f)return;const u=URL.createObjectURL(f);
+  if(f.type.startsWith('image')){v.pause();const m=new Image();m.onload=()=>{pic=m;last=0;};m.src=u;}
+  else{pic=null;v.src=u;v.loop=true;v.volume=.25;v.play();}};
 setInterval(()=>{
   const s=pic||v,sw0=pic?pic.width:v.videoWidth,sh=pic?pic.height:v.videoHeight;
   if(busy||!sw0||(!pic&&v.paused)||(pic&&Date.now()-last<1000))return;
   last=Date.now();
   const W2=pic?128:64,H2=pic?64:32,N=W2*H2;
-  const fit=Math.min(W2/sw0,H2/sh),fill=Math.max(W2/sw0,H2/sh);
-  const k=fit+(fill-fit)*vz.value/100,w=sw0*k,h=sh*k;
-  vx.fillStyle='#000';vx.fillRect(0,0,128,64);
-  vx.drawImage(s,(W2-w)/2,(H2-h)/2,w,h);
+  const fit=Math.min(W2/sw0,H2/sh),fill=Math.max(W2/sw0,H2/sh),k=fit+(fill-fit)*vz.value/100,w=sw0*k,h=sh*k;
+  vx.fillStyle='#000';vx.fillRect(0,0,128,64);vx.drawImage(s,(W2-w)/2,(H2-h)/2,w,h);
   const p=vx.getImageData(0,0,W2,H2).data,bits=new Uint8Array(N/8);
   for(let i=0;i<N;i++)if(p[i*4]*.3+p[i*4+1]*.6+p[i*4+2]*.1>115)bits[i>>3]|=128>>(i&7);
   const out=vx.createImageData(128,64),o=out.data;
@@ -212,33 +187,53 @@ setInterval(()=>{
   vx.putImageData(out,0,0);
   if(!SEND||!ch)return;
   busy=true;
-  if(!pic){const u=new Uint8Array(257);u[0]=72;u.set(bits,1);
-    q=q.then(()=>ch.writeValueWithoutResponse(u)).catch(()=>{});
-  }else for(let m=0;m<4;m++){
-    const u=new Uint8Array(258);u[0]=70;u[1]=m;u.set(bits.subarray(m*256,m*256+256),2);write(u);}
+  if(!pic){const u=new Uint8Array(257);u[0]=72;u.set(bits,1);q=q.then(()=>ch.writeValueWithoutResponse(u)).catch(()=>{});}
+  else for(let m=0;m<4;m++){const u=new Uint8Array(258);u[0]=70;u[1]=m;u.set(bits.subarray(m*256,m*256+256),2);write(u);}
   q.then(()=>busy=false);
 },45);
 
-// ---------- talk ----------
+// talk
 let talking=false,on=false,awake=0,unmute=0;
-function say(text){
-  ar.textContent=text;send('msg?s='+text.slice(0,120));
+function say(x){
+  ar.textContent=x;send('msg?s='+x.slice(0,120));
   if(!window.speechSynthesis)return;
   talking=true;clearTimeout(unmute);
-  const u=new SpeechSynthesisUtterance(text);u.lang='en-IN';
+  const u=new SpeechSynthesisUtterance(x);u.lang='en-IN';
   u.onend=u.onerror=()=>unmute=setTimeout(()=>talking=false,300);
-  speechSynthesis.cancel();speechSynthesis.speak(u);
-  unmute=setTimeout(()=>talking=false,9000);
+  speechSynthesis.cancel();speechSynthesis.speak(u);unmute=setTimeout(()=>talking=false,9000);
 }
-const pick=a=>a[Math.random()*a.length|0];
+
+// extras
+let rid=0,wid=0;
+function remind(x,min){if(!(min>0))return;clearTimeout(rid);rid=setTimeout(()=>say('Reminder: '+x),min*60000);say('OK, I will remind you in '+min+' minutes');}
+const study=()=>{countdown(1500);say('Study time started');};
+const yesno=()=>say(pick(['Yes!','No','Maybe','Definitely!','Ask me later']));
+function weather(){
+  if(!navigator.geolocation)return say('Location is not available');
+  navigator.geolocation.getCurrentPosition(async p=>{
+    try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude+'&longitude='+p.coords.longitude+'&current=temperature_2m,relative_humidity_2m');
+      const w=(await r.json()).current;
+      say('Temperature '+Math.round(w.temperature_2m)+' C, humidity '+w.relative_humidity_2m+' percent');
+    }catch(e){say('I could not get the weather');}
+  },()=>say('Please allow location'));
+}
+btn(ex,'Set reminder',()=>remind(rt.value||'Check this',+rm.value));
+btn(ex,'Cancel reminder',()=>{clearTimeout(rid);say('Reminder cancelled');});
+btn(ex,'📚 Study 25 min',study);
+btn(ex,'☕ Break 5 min',()=>{countdown(300);say('Break time');});
+const wbtn=btn(ex,'💧 Water: Off',()=>{
+  if(wid){clearInterval(wid);wid=0;}else wid=setInterval(()=>say('Please drink some water'),2700000);
+  wbtn.textContent='💧 Water: '+(wid?'On':'Off');});
+btn(ex,'🌦 Weather',weather);btn(ex,'🔮 Yes or No',yesno);
+
+// voice
 function brain(s){
   const m=s.match(/(\d+)\s*(plus|\+|minus|-|into|times|x|\*|divided by|\/)\s*(\d+)/);
-  if(m){const a=+m[1],b=+m[3],o=m[2];
-    const r=/plus|\+/.test(o)?a+b:/minus|-/.test(o)?a-b:/divided|\//.test(o)?a/b:a*b;
+  if(m){const a=+m[1],b=+m[3],o=m[2],r=/plus|\+/.test(o)?a+b:/minus|-/.test(o)?a-b:/divided|\//.test(o)?a/b:a*b;
     return 'The answer is '+(Number.isFinite(r)?Math.round(r*100)/100:'not possible');}
-  const list=[
-    [/\btime\b/,()=>'It is '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})],
-    [/\b(date|day|today)\b/,()=>'Today is '+new Date().toDateString()],
+  const hit=[
+    [/\btime\b/,['It is '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})]],
+    [/\b(date|day|today)\b/,['Today is '+new Date().toDateString()]],
     [/how are you/,['I am great! How are you?','Super happy today!']],
     [/your name|who are you/,['I am Ellipse, your robot friend']],
     [/\b(hi|hello|hey)\b/,['Hello!','Hi there!']],
@@ -249,13 +244,18 @@ function brain(s){
     [/\bbye\b/,['Bye! See you soon']],
     [/coin|toss/,['Heads!','Tails!']],
     [/dice/,['You got 1','You got 2','You got 3','You got 4','You got 5','You got 6']]
-  ];
-  const hit=list.find(x=>x[0].test(s));
-  if(!hit)return 'I am still learning that. Say time, math ';
-  return typeof hit[1]=='function'?hit[1]():pick(hit[1]);
+  ].find(x=>x[0].test(s));
+  return hit?pick(hit[1]):'I am still learning that. Say time, math or weather';
 }
-function ask(text){
-  const s=text.toLowerCase().trim(),num=+(s.match(/\d+/)||[0])[0];
+function ask(x){
+  const s=x.toLowerCase().trim(),num=+(s.match(/\d+/)||[0])[0],m=s.match(/remind me in (\d+) minutes? (?:to )?(.+)/);
+  if(m)return remind(m[2],+m[1]);
+  if(s.includes('weather'))return weather();
+  if(s.includes('study'))return study();
+  if(s.includes('yes or no'))return yesno();
+  if(s.startsWith('pause'))return pause();
+  if(s.startsWith('resume'))return resume();
+  if(s.startsWith('reset'))return reset();
   if(s.includes('stopwatch'))return s.includes('stop ')?halt():watch();
   if(s.includes('timer'))return s.includes('stop')?halt():countdown(num*(s.includes('second')?1:60));
   if(/^game \d+$/.test(s)&&num>=1&&num<=50)return game2(num-1);
@@ -278,8 +278,7 @@ am.onclick=()=>{
     const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips)\b/;
     const hit=list.find(x=>WAKE.test(x));
     let s;
-    if(hit){s=hit.split(WAKE).pop().trim();
-      if(!s){awake=Date.now()+8000;say('Yes?');continue;}}
+    if(hit){s=hit.split(WAKE).pop().trim();if(!s){awake=Date.now()+8000;say('Yes?');continue;}}
     else if(Date.now()<awake)s=list[0];
     else continue;
     awake=0;ask(s);
@@ -288,266 +287,86 @@ am.onclick=()=>{
   rec.onend=()=>{if(on)rec.start();};
   rec.start();
 };
-                                  </script>
-<script>
-const box=document.createElement('div');
-box.innerHTML='<h3>Extra features</h3><input id="rt" placeholder="Reminder (English)" maxlength="60"><input id="rm" type="number" min="1" placeholder="Minutes"><br>';
-document.body.append(box);
 
-// reminder
-let rid=0;
-function remind(text,min){
-  if(!(min>0))return;
-  clearTimeout(rid);
-  rid=setTimeout(()=>say('Reminder: '+text),min*60000);
-  say('OK, I will remind you in '+min+' minutes');
+// quiz
+let list=[],right=0,num=0;
+function nextQ(){
+  qa.innerHTML='';const x=list[num],D=decodeURIComponent;
+  if(!x){qq.textContent='Score: '+right+'/'+list.length;return;}
+  const ans=D(x.correct_answer);qq.textContent=D(x.question);send('msg?s=Question '+(num+1));
+  [ans,...x.incorrect_answers.map(D)].sort(()=>Math.random()-.5).forEach(a=>btn(qa,a,()=>{
+    if(a==ans)right++;say(a==ans?'Correct!':'Wrong. It is '+ans);num++;qa.innerHTML='';setTimeout(nextQ,2500);}));
 }
-btn(box,'Set reminder',()=>remind(rt.value||'Check this',+rm.value));
-btn(box,'Cancel reminder',()=>{clearTimeout(rid);say('Reminder cancelled');});
-box.append(document.createElement('br'));
+qn.onclick=async()=>{qq.textContent='Loading...';
+  try{const r=await fetch('https://opentdb.com/api.php?amount=10&type=multiple&encode=url3986');
+    list=(await r.json()).results;if(!list.length)throw 0;right=num=0;nextQ();
+  }catch(e){qq.textContent='Internet check kore 5 second pore abar tipo';}};
 
-// study timer
-const study=()=>{countdown(25*60);say('Study time started');};
-btn(box,'📚 Study 25 min',study);
-btn(box,'☕ Break 5 min',()=>{countdown(5*60);say('Break time');});
+// youtube
+btn(mu,'🔍 Gaan khojo',()=>{if(find.value)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(find.value),'_blank');});
+btn(mu,'▶ Play link',()=>{const m=find.value.match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
+  if(!m)return alert('YouTube link paste koro');yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';yt.hidden=false;});
+btn(mu,'⏹ Stop',()=>{yt.src='';yt.hidden=true;});
 
-// water
-let wid=0;
-const wbtn=btn(box,'💧 Water reminder: Off',()=>{
-  if(wid){clearInterval(wid);wid=0;}
-  else wid=setInterval(()=>say('Please drink some water'),45*60000);
-  wbtn.textContent='💧 Water reminder: '+(wid?'On':'Off');
-});
-
-// weather
-function weather(){
-  if(!navigator.geolocation){say('Location is not available');return;}
-  navigator.geolocation.getCurrentPosition(async p=>{
-    try{
-      const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude+
-        '&longitude='+p.coords.longitude+'&current=temperature_2m,relative_humidity_2m');
-      const w=(await r.json()).current;
-      say('Temperature '+Math.round(w.temperature_2m)+' C, humidity '+w.relative_humidity_2m+' percent');
-    }catch(e){say('I could not get the weather');}
-  },()=>say('Please allow location'));
-}
-btn(box,'🌦 Weather',weather);
-
-// yes or no
-const yesno=()=>say(pick(['Yes!','No','Maybe','Definitely!','Ask me later']));
-btn(box,'🔮 Yes or No',yesno);
-
-// voice commands
-const oldAsk=ask;
-ask=text=>{
-  const s=text.toLowerCase();
-  const m=s.match(/remind me in (\d+) minutes? (?:to )?(.+)/);
-  if(m)return remind(m[2],+m[1]);
-  if(s.includes('weather'))return weather();
-  if(s.includes('study'))return study();
-  if(s.includes('yes or no'))return yesno();
-  oldAsk(text);
-};
+// birthday
+let wished='';
+setInterval(()=>{
+  if(!n.value||!d.value){bbox.textContent='';return;}
+  const [,mon,day]=d.value.split('-').map(Number),now=new Date(),today=now.getMonth()==mon-1&&now.getDate()==day;
+  bbox.className=today?'party':'';
+  if(today){bbox.textContent='🎉 Happy Birthday '+n.value+'! 🎂';const key=now.toDateString()+n.value;
+    if(ch&&wished!=key){wished=key;send('msg?s=Happy Birthday '+n.value);}return;}
+  const next=new Date(now.getFullYear(),mon-1,day);if(next<now)next.setFullYear(now.getFullYear()+1);
+  const s=(next-now)/1000|0;
+  bbox.textContent='🎂 '+n.value+': '+(s/86400|0)+' din '+(s/3600%24|0)+' ghonta '+(s/60%60|0)+' min '+s%60+' sec baki';
+},1000);
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<style>
-#bd{display:grid;grid-template-columns:repeat(8,1fr);max-width:400px;margin:auto}
-#bd button{margin:0;padding:0;aspect-ratio:1;border-radius:0;font-size:32px}
-</style>
 <script>
-const sec=title=>{const d=document.createElement('div');d.innerHTML='<h3>'+title+'</h3>';document.body.append(d);return d;};
-const el=(box,tag)=>{const e=document.createElement(tag);box.append(e);return e;};
-
-// ----- quick timer -----
-const qt=sec('Quick timer');
-[1,5,10,15,30].forEach(m=>btn(qt,m+' min',()=>countdown(m*60)));
-
-// ----- all faces in one list -----
-const NF=[]; // notun face er nam: ['Name 1','Name 2']
-[...f2.options].slice(1).forEach((o,i)=>f1.add(new Option(NF[i]||'Face '+(42+i),'n'+i)));
-f2.style.display='none';f1.options[0].text='All faces';
-f1.onchange=()=>{const x=f1.value;if(!x)return;
-  go(x[0]=='n'?'f2?i='+x.slice(1):'face?i='+x);};
-
-// ----- all games + levels -----
-g2.style.display='none';g1.options[0].text='All games';
-kinds.forEach((k,i)=>g1.add(new Option(k[0]+' (levels)','k'+i)));
-const lv=document.createElement('select');
-for(let i=1;i<=10;i++)lv.add(new Option('Level '+i,i-1));
-g1.after(lv);
-g1.onchange=lv.onchange=()=>{const x=g1.value;if(!x)return;
-  x[0]=='k'?game2(+lv.value*5+ +x.slice(1)):game1(+x);};
-
-// ----- online quiz -----
-const qz=sec('Quiz (internet)'),qq=el(qz,'p'),qa=el(qz,'div');
-let list=[],score=0,num=0;
-function nextQ(){
-  qa.innerHTML='';
-  const x=list[num];
-  if(!x){qq.textContent='Score: '+score+'/'+list.length;return;}
-  const d=decodeURIComponent,right=d(x.correct_answer);
-  qq.textContent=d(x.question);send('msg?s=Question '+(num+1));
-  [right,...x.incorrect_answers.map(d)].sort(()=>Math.random()-.5).forEach(a=>
-    btn(qa,a,()=>{const ok=a==right;if(ok)score++;
-      say(ok?'Correct!':'Wrong. It is '+right);
-      num++;qa.innerHTML='';setTimeout(nextQ,2500);}));
-}
-btn(qz,'New quiz',async()=>{
-  qq.textContent='Loading...';
-  try{const r=await fetch('https://opentdb.com/api.php?amount=10&type=multiple&encode=url3986');
-    list=(await r.json()).results;if(!list.length)throw 0;
-    score=num=0;nextQ();
-  }catch(e){qq.textContent='Internet check kore 5 second pore abar tipo';}
-});
-
-// ----- music -----
-const mu=sec('Music');
-// ----- chess -----
-const cs=sec('Chess (tumi White)'),info=el(cs,'p'),hist=el(cs,'p'),bd=el(cs,'div');
-bd.id='bd';
 const game=new Chess(),PN={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen',k:'King'};
 const IC={p:'♟\uFE0E',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'},VAL={p:1,n:3,b:3.2,r:5,q:9,k:0};
-let sel=null,voice=true,wait2=0;
-const pro=el(cs,'select');
-['q','r','b','n'].forEach(p=>pro.add(new Option('Promote: '+PN[p],p)));
+let sel=null,voice=true,wait2=0,me='w';
 function draw(){
   bd.innerHTML='';
-  const hints=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
-  game.board().forEach((row,y)=>row.forEach((p,x)=>{
-    const sq='abcdefgh'[x]+(8-y),b=btn(bd,p?IC[p.type]:'',()=>tap(sq));
-    b.style.background=sq==sel?'#f7d046':hints.includes(sq)?'#7bd88f':(x+y)%2?'#4a7a96':'#a9cbe0';
+  const hints=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[],l=game.history({verbose:true}).pop(),rows=game.board();
+  for(let i=0;i<64;i++){
+    const j=me=='w'?i:63-i,x=j%8,y=j/8|0,p=rows[y][x],sq='abcdefgh'[x]+(8-y),b=btn(bd,p?IC[p.type]:'',()=>tap(sq));
+    b.style.background=sq==sel?'#4cc9f0':hints.includes(sq)?'#7bd88f':l&&sq==l.to?'#ff8c00':l&&sq==l.from?'#ffe600':(x+y)%2?'#8b5a3c':'#d9c3a0';
     if(p)b.style.color=p.color=='w'?'#fff':'#000';
-  }));
-  info.textContent=game.in_checkmate()?'Checkmate!':game.in_draw()||game.in_stalemate()?'Draw':
-    (game.turn()=='w'?'Your move':'Thinking...')+(game.in_check()?' (Check)':'');
+  }
+  info.textContent='Tumi '+(me=='w'?'White':'Black')+' | '+(game.in_checkmate()?'Checkmate!':game.game_over()?'Draw':game.turn()==me?'Your move':'Thinking...')+
+    (l?' | Last: '+PN[l.piece]+' '+l.from+' → '+l.to:'');
   hist.textContent='Moves: '+game.history().slice(-8).join(', ');
 }
 function announce(m){
-  let t=(m.color=='w'?'White ':'Black ')+PN[m.piece]+' '+m.from+' to '+m.to;
-  if(m.san.startsWith('O-O'))t+=', castle';
-  if(game.in_checkmate())t+=', checkmate';else if(game.in_check())t+=', check';
-  voice?say(t):send('msg?s='+t);
+  let x=(m.color=='w'?'White ':'Black ')+PN[m.piece]+' '+m.from+' to '+m.to;
+  if(m.san.startsWith('O-O'))x+=', castle';
+  if(game.in_checkmate())x+=', checkmate';else if(game.in_check())x+=', check';
+  voice?say(x):send('msg?s='+x);
 }
 function tap(sq){
-  if(game.turn()!='w'||game.game_over())return;
+  if(game.turn()!=me||game.game_over())return;
   const m=sel&&game.move({from:sel,to:sq,promotion:pro.value});
   if(m){sel=null;announce(m);draw();wait2=setTimeout(reply,1500);return;}
-  const p=game.get(sq);sel=p&&p.color=='w'?sq:null;draw();
+  const p=game.get(sq);sel=p&&p.color==me?sq:null;draw();
 }
-function worth(){
-  let s=0;
-  game.board().flat().forEach(p=>{if(p)s+=(p.color==game.turn()?1:-1)*VAL[p.type];});
-  return s;
-}
-function think(d){
-  if(game.in_checkmate())return -999-d;
+const worth=()=>game.board().flat().reduce((s,p)=>p?s+(p.color==game.turn()?1:-1)*VAL[p.type]:s,0);
+function think(depth){
+  if(game.in_checkmate())return -999-depth;
   if(game.in_draw()||game.in_stalemate())return 0;
-  if(!d)return worth();
+  if(!depth)return worth();
   let best=-9999;
-  for(const m of game.moves()){game.move(m);best=Math.max(best,-think(d-1));game.undo();}
+  for(const m of game.moves()){game.move(m);best=Math.max(best,-think(depth-1));game.undo();}
   return best;
 }
 function reply(){
   if(game.game_over())return;
   let best=-1e9,move;
-  for(const m of game.moves()){
-    game.move(m);const v=-think(1)+Math.random()*.2;game.undo();
-    if(v>best){best=v;move=m;}
-  }
-  const done=game.move(move);announce(done);draw();
+  for(const m of game.moves()){game.move(m);const x=-think(1)+Math.random()*.2;game.undo();if(x>best){best=x;move=m;}}
+  announce(game.move(move));draw();
 }
-btn(cs,'New game',()=>{clearTimeout(wait2);game.reset();sel=null;draw();});
-btn(cs,'Undo',()=>{clearTimeout(wait2);if(game.turn()=='w')game.undo();game.undo();sel=null;draw();});
-const vb2=btn(cs,'🔊 Voice: On',()=>{voice=!voice;
-  if(!voice&&window.speechSynthesis){speechSynthesis.cancel();talking=false;}
-  vb2.textContent=voice?'🔊 Voice: On':'🔇 Voice: Off';});
-draw();
-    </script>
-<style>
-#bd{gap:2px;background:#222;padding:2px}
-#bd button{text-shadow:0 0 3px #000,0 0 3px #000}
-#bbox{font-size:24px;font-weight:bold;margin:12px}
-.party{animation:dance .8s infinite alternate}
-@keyframes dance{from{transform:rotate(-6deg) scale(.9);color:#ffd166}to{transform:rotate(6deg) scale(1.15);color:#ff5da2}}
-</style>
-<script>
-{
-// ----- chess: random colour, clear moves -----
-let me='w';
-draw=function(){
-  bd.innerHTML='';
-  const hints=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
-  const last=game.history({verbose:true}).pop(),rows=game.board();
-  for(let i=0;i<64;i++){
-    const j=me=='w'?i:63-i,x=j%8,y=j/8|0,p=rows[y][x],sq='abcdefgh'[x]+(8-y);
-    const b=btn(bd,p?IC[p.type]:'',()=>tap(sq));
-    b.style.background=sq==sel?'#4cc9f0':hints.includes(sq)?'#7bd88f':
-      last&&sq==last.to?'#ff8c00':last&&sq==last.from?'#ffe600':(x+y)%2?'#8b5a3c':'#d9c3a0';
-    if(p)b.style.color=p.color=='w'?'#fff':'#000';
-  }
-  const moved=last?' | Last: '+PN[last.piece]+' '+last.from+' → '+last.to:'';
-  info.textContent='Tumi '+(me=='w'?'White':'Black')+' | '+(game.in_checkmate()?'Checkmate!':
-    game.game_over()?'Draw':game.turn()==me?'Your move':'Thinking...')+moved;
-  hist.textContent='Moves: '+game.history().slice(-8).join(', ');
-};
-tap=function(sq){
-  if(game.turn()!=me||game.game_over())return;
-  const m=sel&&game.move({from:sel,to:sq,promotion:pro.value});
-  if(m){sel=null;announce(m);draw();wait2=setTimeout(reply,1500);return;}
-  const p=game.get(sq);sel=p&&p.color==me?sq:null;draw();
-};
-function newGame(){
-  clearTimeout(wait2);game.reset();sel=null;
-  me=Math.random()<.5?'w':'b';draw();
-  if(me=='b')wait2=setTimeout(reply,1000);
-}
-cs.querySelector('h3').textContent='Chess';
-cs.querySelectorAll('button').forEach(b=>{
-  if(b.textContent=='New game')b.onclick=newGame;
-  if(b.textContent=='Undo')b.onclick=()=>{
-    clearTimeout(wait2);game.undo();
-    if(game.turn()!=me)game.undo();
-    sel=null;draw();
-    if(game.turn()!=me)wait2=setTimeout(reply,1000);
-  };
-});
-newGame();
-// ----- online music -----
-mu.innerHTML='<h3>Gaan (YouTube)</h3>';
-const find=el(mu,'input');find.placeholder='Gaan er nam ba YouTube link';
-const yt=document.createElement('iframe');
-yt.style.cssText='width:100%;aspect-ratio:16/9;border:0;display:none';
-yt.allow='autoplay; encrypted-media; fullscreen';
-btn(mu,'🔍 Gaan khojo',()=>{
-  if(find.value)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(find.value),'_blank');
-});
-btn(mu,'▶ Play link',()=>{
-  const m=find.value.match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
-  if(!m){alert('YouTube link paste koro');return;}
-  yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';
-  yt.style.display='block';
-});
-btn(mu,'⏹ Stop',()=>{yt.src='';yt.style.display='none';});
-mu.append(yt);
-// ----- birthday countdown -----
-const bbox=document.createElement('div');bbox.id='bbox';
-document.querySelector('h2').after(bbox);
-let wished='';
-setInterval(()=>{
-  if(!n.value||!d.value){bbox.textContent='';return;}
-  const [,mon,day]=d.value.split('-').map(Number),now=new Date();
-  const today=now.getMonth()==mon-1&&now.getDate()==day;
-  bbox.className=today?'party':'';
-  if(today){
-    bbox.textContent='🎉 Happy Birthday '+n.value+'! 🎂';
-    const key=now.toDateString()+n.value;
-    if(ch&&wished!=key){wished=key;send('msg?s=Happy Birthday '+n.value);}
-    return;
-  }
-  const next=new Date(now.getFullYear(),mon-1,day);
-  if(next<now)next.setFullYear(now.getFullYear()+1);
-  const s=Math.floor((next-now)/1000);
-  bbox.textContent='🎂 '+n.value+': '+(s/86400|0)+' din '+(s/3600%24|0)+' ghonta '+(s/60%60|0)+' min '+(s%60)+' sec baki';
-},1000);
-}
+btn(cc,'New game',()=>{clearTimeout(wait2);game.reset();sel=null;me=Math.random()<.5?'w':'b';bd.hidden=false;draw();if(me=='b')wait2=setTimeout(reply,1000);});
+btn(cc,'Undo',()=>{if(bd.hidden)return;clearTimeout(wait2);game.undo();if(game.turn()!=me)game.undo();sel=null;draw();if(game.turn()!=me)wait2=setTimeout(reply,1000);});
+btn(cc,'⏹ Stop chess',()=>{clearTimeout(wait2);bd.hidden=true;hist.textContent='';info.textContent='New game tipe chalu koro';});
+const vbtn=btn(cc,'🔊 Voice: On',()=>{voice=!voice;if(!voice&&window.speechSynthesis){speechSynthesis.cancel();talking=false;}vbtn.textContent=voice?'🔊 Voice: On':'🔇 Voice: Off';});
 </script>
