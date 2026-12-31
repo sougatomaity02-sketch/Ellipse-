@@ -247,7 +247,6 @@ function brain(s){
     [/\b(hi|hello|hey)\b/,['Hello!','Hi there!']],
     [/good morning/,['Good morning! Have a nice day']],
     [/good night/,['Good night! Sleep well']],
-    [/joke/,['Why did the computer sneeze? It had a virus!','Why was six afraid of seven? Because seven ate nine!']],
     [/\bsad\b|not happy/,['I am here for you. You can also talk to someone you trust']],
     [/thank/,['You are welcome!']],
     [/\bbye\b/,['Bye! See you soon']],
@@ -255,7 +254,7 @@ function brain(s){
     [/dice/,['You got 1','You got 2','You got 3','You got 4','You got 5','You got 6']]
   ];
   const hit=list.find(x=>x[0].test(s));
-  if(!hit)return 'I am still learning that. Say time, math or joke';
+  if(!hit)return 'I am still learning that. Say time, math ';
   return typeof hit[1]=='function'?hit[1]():pick(hit[1]);
 }
 function ask(text){
@@ -279,7 +278,7 @@ am.onclick=()=>{
   rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){
     if(!e.results[i].isFinal||talking)continue;
     const list=[...e.results[i]].map(a=>a.transcript.trim().toLowerCase());
-    const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips|a lips|lips)\b/;
+    const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips)\b/;
     const hit=list.find(x=>WAKE.test(x));
     let s;
     if(hit){s=hit.split(WAKE).pop().trim();
@@ -293,3 +292,63 @@ am.onclick=()=>{
   rec.start();
 };
                                   </script>
+<script>
+const box=document.createElement('div');
+box.innerHTML='<h3>Extra features</h3><input id="rt" placeholder="Reminder (English)" maxlength="60"><input id="rm" type="number" min="1" placeholder="Minutes"><br>';
+document.body.append(box);
+
+// reminder
+let rid=0;
+function remind(text,min){
+  if(!(min>0))return;
+  clearTimeout(rid);
+  rid=setTimeout(()=>say('Reminder: '+text),min*60000);
+  say('OK, I will remind you in '+min+' minutes');
+}
+btn(box,'Set reminder',()=>remind(rt.value||'Check this',+rm.value));
+btn(box,'Cancel reminder',()=>{clearTimeout(rid);say('Reminder cancelled');});
+box.append(document.createElement('br'));
+
+// study timer
+const study=()=>{countdown(25*60);say('Study time started');};
+btn(box,'📚 Study 25 min',study);
+btn(box,'☕ Break 5 min',()=>{countdown(5*60);say('Break time');});
+
+// water
+let wid=0;
+const wbtn=btn(box,'💧 Water reminder: Off',()=>{
+  if(wid){clearInterval(wid);wid=0;}
+  else wid=setInterval(()=>say('Please drink some water'),45*60000);
+  wbtn.textContent='💧 Water reminder: '+(wid?'On':'Off');
+});
+
+// weather
+function weather(){
+  if(!navigator.geolocation){say('Location is not available');return;}
+  navigator.geolocation.getCurrentPosition(async p=>{
+    try{
+      const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+p.coords.latitude+
+        '&longitude='+p.coords.longitude+'&current=temperature_2m,relative_humidity_2m');
+      const w=(await r.json()).current;
+      say('Temperature '+Math.round(w.temperature_2m)+' C, humidity '+w.relative_humidity_2m+' percent');
+    }catch(e){say('I could not get the weather');}
+  },()=>say('Please allow location'));
+}
+btn(box,'🌦 Weather',weather);
+
+// yes or no
+const yesno=()=>say(pick(['Yes!','No','Maybe','Definitely!','Ask me later']));
+btn(box,'🔮 Yes or No',yesno);
+
+// voice commands
+const oldAsk=ask;
+ask=text=>{
+  const s=text.toLowerCase();
+  const m=s.match(/remind me in (\d+) minutes? (?:to )?(.+)/);
+  if(m)return remind(m[2],+m[1]);
+  if(s.includes('weather'))return weather();
+  if(s.includes('study'))return study();
+  if(s.includes('yes or no'))return yesno();
+  oldAsk(text);
+};
+</script>
