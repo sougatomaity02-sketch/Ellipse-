@@ -1,16 +1,11 @@
 <!DOCTYPE html>
-<h3>Gaan (YouTube)</h3>
-
+<h3>Music (YouTube)</h3>
 <input id="find" class="w"
-placeholder="Song name or YouTube link">
-
+placeholder="Enter song name or YouTube link">
 <div id="mu"></div>
-
-<iframe id="yt"
-hidden
+<iframe id="yt" hidden
 allow="autoplay; encrypted-media; fullscreen"
-style="width:100%;aspect-ratio:16/9;border:0">
-</iframe>
+style="width:100%;aspect-ratio:16/9;border:0"></iframe>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ellipse</title>
@@ -315,13 +310,14 @@ qn.onclick=async()=>{qq.textContent='Loading...';
   }catch(e){qq.textContent='Internet check kore 5 second pore abar tipo';}};
 
 
-// YOUTUBE MUSIC - FIXED VERSION
 
-btn(mu, '🔍 Search YouTube', () => {
+// YOUTUBE MUSIC
+
+btn(mu, '🔍 Search Song', () => {
   const song = find.value.trim();
 
   if (!song) {
-    alert('Enter a song name first');
+    alert('Please enter a song name');
     return;
   }
 
@@ -336,44 +332,24 @@ btn(mu, '▶ Play YouTube Link', () => {
   const input = find.value.trim();
   let id = '';
 
-  try {
-    const url = new URL(input);
+  const match = input.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|live\/))([\w-]{11})/
+  );
 
-    if (url.hostname === 'youtu.be') {
-      id = url.pathname.slice(1).split('/')[0];
-    } else if (
-      url.hostname.includes('youtube.com') ||
-      url.hostname.includes('youtube-nocookie.com')
-    ) {
-      id = url.searchParams.get('v') || '';
+  if (match) id = match[1];
 
-      if (!id) {
-        const parts = url.pathname.split('/');
-        id = parts.includes('embed')
-          ? parts[parts.indexOf('embed') + 1]
-          : parts.includes('shorts')
-          ? parts[parts.indexOf('shorts') + 1]
-          : parts.includes('live')
-          ? parts[parts.indexOf('live') + 1]
-          : '';
-      }
-    }
-  } catch (e) {
-    // Allow a direct 11-character video ID
-    if (/^[\w-]{11}$/.test(input)) {
-      id = input;
-    }
+  if (!id && /^[\w-]{11}$/.test(input)) {
+    id = input;
   }
 
-  if (!/^[\w-]{11}$/.test(id)) {
-    alert('Valid YouTube link or video ID paste koro');
+  if (!id) {
+    alert('Please paste a valid YouTube video link');
     return;
   }
 
   yt.src =
     'https://www.youtube.com/embed/' +
-    id +
-    '?autoplay=1';
+    id + '?autoplay=1';
 
   yt.hidden = false;
 });
