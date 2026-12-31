@@ -402,23 +402,6 @@ btn(qz,'New quiz',async()=>{
 
 // ----- music -----
 const mu=sec('Music');
-let ac=null;
-const stopM=()=>{if(ac){ac.close();ac=null;}au.pause();};
-function tune(notes){
-  stopM();ac=new AudioContext();let at=ac.currentTime;
-  notes.split(' ').forEach(n=>{
-    const o=ac.createOscillator(),g=ac.createGain();
-    o.frequency.value=440*2**((+n-69)/12);g.gain.value=vl.value/40;
-    o.connect(g).connect(ac.destination);o.start(at);o.stop(at+.35);at+=.4;});
-}
-btn(mu,'Twinkle',()=>tune('60 60 67 67 69 69 67 65 65 64 64 62 62 60'));
-btn(mu,'Ode to Joy',()=>tune('64 64 65 67 67 65 64 62 60 60 62 64 64 62 62'));
-btn(mu,'Birthday',()=>tune('60 60 62 60 65 64 60 60 62 60 67 65'));
-btn(mu,'Stop',stopM);
-const mf=el(mu,'input');mf.type='file';mf.accept='audio/*';
-const au=el(mu,'audio');au.controls=true;
-mf.onchange=()=>{if(mf.files[0]){stopM();au.src=URL.createObjectURL(mf.files[0]);au.play();}};
-
 // ----- chess -----
 const cs=sec('Chess (tumi White)'),info=el(cs,'p'),hist=el(cs,'p'),bd=el(cs,'div');
 bd.id='bd';
@@ -480,3 +463,90 @@ const vb2=btn(cs,'🔊 Voice: On',()=>{voice=!voice;
   vb2.textContent=voice?'🔊 Voice: On':'🔇 Voice: Off';});
 draw();
     </script>
+<style>
+#bd{gap:2px;background:#222;padding:2px}
+#bd button{text-shadow:0 0 3px #000,0 0 3px #000}
+#bbox{font-size:24px;font-weight:bold;margin:12px}
+.party{animation:dance .8s infinite alternate}
+@keyframes dance{from{transform:rotate(-6deg) scale(.9);color:#ffd166}to{transform:rotate(6deg) scale(1.15);color:#ff5da2}}
+</style>
+<script>
+{
+// ----- chess: random colour, clear moves -----
+let me='w';
+draw=function(){
+  bd.innerHTML='';
+  const hints=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
+  const last=game.history({verbose:true}).pop(),rows=game.board();
+  for(let i=0;i<64;i++){
+    const j=me=='w'?i:63-i,x=j%8,y=j/8|0,p=rows[y][x],sq='abcdefgh'[x]+(8-y);
+    const b=btn(bd,p?IC[p.type]:'',()=>tap(sq));
+    b.style.background=sq==sel?'#4cc9f0':hints.includes(sq)?'#7bd88f':
+      last&&sq==last.to?'#ff8c00':last&&sq==last.from?'#ffe600':(x+y)%2?'#8b5a3c':'#d9c3a0';
+    if(p)b.style.color=p.color=='w'?'#fff':'#000';
+  }
+  const moved=last?' | Last: '+PN[last.piece]+' '+last.from+' → '+last.to:'';
+  info.textContent='Tumi '+(me=='w'?'White':'Black')+' | '+(game.in_checkmate()?'Checkmate!':
+    game.game_over()?'Draw':game.turn()==me?'Your move':'Thinking...')+moved;
+  hist.textContent='Moves: '+game.history().slice(-8).join(', ');
+};
+tap=function(sq){
+  if(game.turn()!=me||game.game_over())return;
+  const m=sel&&game.move({from:sel,to:sq,promotion:pro.value});
+  if(m){sel=null;announce(m);draw();wait2=setTimeout(reply,1500);return;}
+  const p=game.get(sq);sel=p&&p.color==me?sq:null;draw();
+};
+function newGame(){
+  clearTimeout(wait2);game.reset();sel=null;
+  me=Math.random()<.5?'w':'b';draw();
+  if(me=='b')wait2=setTimeout(reply,1000);
+}
+cs.querySelector('h3').textContent='Chess';
+cs.querySelectorAll('button').forEach(b=>{
+  if(b.textContent=='New game')b.onclick=newGame;
+  if(b.textContent=='Undo')b.onclick=()=>{
+    clearTimeout(wait2);game.undo();
+    if(game.turn()!=me)game.undo();
+    sel=null;draw();
+    if(game.turn()!=me)wait2=setTimeout(reply,1000);
+  };
+});
+newGame();
+
+// ----- online music -----
+stopM();mu.innerHTML='<h3>Music (online)</h3>';
+const find=el(mu,'input');find.placeholder='Gaan ba singer er nam';
+let found;
+const player=document.createElement('audio');player.controls=true;
+btn(mu,'🔍 Search',async()=>{
+  found.textContent='Loading...';
+  try{const r=await fetch('https://itunes.apple.com/search?media=music&limit=8&term='+encodeURIComponent(find.value));
+    const songs=(await r.json()).results;
+    found.textContent=songs.length?'':'Kichu pawa jay ni';
+    songs.forEach(s=>btn(found,'▶ '+s.trackName+' - '+s.artistName,()=>{player.src=s.previewUrl;player.play();}));
+  }catch(e){found.textContent='Internet check koro';}
+});
+found=el(mu,'div');mu.append(player);
+
+// ----- birthday countdown -----
+const bbox=document.createElement('div');bbox.id='bbox';
+document.querySelector('h2').after(bbox);
+let wished='';
+setInterval(()=>{
+  if(!n.value||!d.value){bbox.textContent='';return;}
+  const [,mon,day]=d.value.split('-').map(Number),now=new Date();
+  const today=now.getMonth()==mon-1&&now.getDate()==day;
+  bbox.className=today?'party':'';
+  if(today){
+    bbox.textContent='🎉 Happy Birthday '+n.value+'! 🎂';
+    const key=now.toDateString()+n.value;
+    if(ch&&wished!=key){wished=key;send('msg?s=Happy Birthday '+n.value);}
+    return;
+  }
+  const next=new Date(now.getFullYear(),mon-1,day);
+  if(next<now)next.setFullYear(now.getFullYear()+1);
+  const s=Math.floor((next-now)/1000);
+  bbox.textContent='🎂 '+n.value+': '+(s/86400|0)+' din '+(s/3600%24|0)+' ghonta '+(s/60%60|0)+' min '+(s%60)+' sec baki';
+},1000);
+}
+</script>
