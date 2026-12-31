@@ -1,4 +1,16 @@
 <!DOCTYPE html>
+<h3>Gaan (YouTube)</h3>
+
+<input id="find" class="w"
+placeholder="Song name or YouTube link">
+
+<div id="mu"></div>
+
+<iframe id="yt"
+hidden
+allow="autoplay; encrypted-media; fullscreen"
+style="width:100%;aspect-ratio:16/9;border:0">
+</iframe>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ellipse</title>
@@ -302,11 +314,75 @@ qn.onclick=async()=>{qq.textContent='Loading...';
     list=(await r.json()).results;if(!list.length)throw 0;right=num=0;nextQ();
   }catch(e){qq.textContent='Internet check kore 5 second pore abar tipo';}};
 
-// youtube
-btn(mu,'🔍 Gaan khojo',()=>{if(find.value)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(find.value),'_blank');});
-btn(mu,'▶ Play link',()=>{const m=find.value.match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
-  if(!m)return alert('YouTube link paste koro');yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';yt.hidden=false;});
-btn(mu,'⏹ Stop',()=>{yt.src='';yt.hidden=true;});
+
+// YOUTUBE MUSIC - FIXED VERSION
+
+btn(mu, '🔍 Search YouTube', () => {
+  const song = find.value.trim();
+
+  if (!song) {
+    alert('Enter a song name first');
+    return;
+  }
+
+  window.open(
+    'https://www.youtube.com/results?search_query=' +
+    encodeURIComponent(song),
+    '_blank'
+  );
+});
+
+btn(mu, '▶ Play YouTube Link', () => {
+  const input = find.value.trim();
+  let id = '';
+
+  try {
+    const url = new URL(input);
+
+    if (url.hostname === 'youtu.be') {
+      id = url.pathname.slice(1).split('/')[0];
+    } else if (
+      url.hostname.includes('youtube.com') ||
+      url.hostname.includes('youtube-nocookie.com')
+    ) {
+      id = url.searchParams.get('v') || '';
+
+      if (!id) {
+        const parts = url.pathname.split('/');
+        id = parts.includes('embed')
+          ? parts[parts.indexOf('embed') + 1]
+          : parts.includes('shorts')
+          ? parts[parts.indexOf('shorts') + 1]
+          : parts.includes('live')
+          ? parts[parts.indexOf('live') + 1]
+          : '';
+      }
+    }
+  } catch (e) {
+    // Allow a direct 11-character video ID
+    if (/^[\w-]{11}$/.test(input)) {
+      id = input;
+    }
+  }
+
+  if (!/^[\w-]{11}$/.test(id)) {
+    alert('Valid YouTube link or video ID paste koro');
+    return;
+  }
+
+  yt.src =
+    'https://www.youtube.com/embed/' +
+    id +
+    '?autoplay=1';
+
+  yt.hidden = false;
+});
+
+btn(mu, '⏹ Stop Music', () => {
+  yt.src = '';
+  yt.hidden = true;
+});
+
 
 // birthday
 let wished='';
