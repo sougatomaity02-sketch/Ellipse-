@@ -14,7 +14,7 @@ input:not([type]){width:85%}
 #joy button{padding:24px 32px;touch-action:none}
 </style>
 <h2>Ellipse</h2>
-<small>Visits are counted anonymously.</small><br>
+
 <button id="cb">Connect Bluetooth</button>
 
 <h3>Talk to Ellipse</h3>
@@ -51,9 +51,6 @@ Zoom <input type="range" id="vz" min="0" max="100" value="0"><br>
 <button id="vb">Play on OLED</button>
 
 <script>
-try{let id=localStorage.getItem('uid');
-  if(!id){id=Math.random().toString(36).slice(2);localStorage.setItem('uid',id);}
-  fetch('https://script.google.com/macros/s/AKfycbxI7hLkh_yEOhxMO4cNxebMXiJAjryXd9x0RmqP9HvgJayiDtM0gKMa_Dxiq_UTBwbxPA/exec?type=web&id='+id,{mode:'no-cors'});}catch(e){}
 const load=k=>{try{return localStorage.getItem(k)||'';}catch(e){return '';}};
 const save=(k,x)=>{try{localStorage.setItem(k,x);}catch(e){}};
 
@@ -352,3 +349,134 @@ ask=text=>{
   oldAsk(text);
 };
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+#bd{display:grid;grid-template-columns:repeat(8,1fr);max-width:400px;margin:auto}
+#bd button{margin:0;padding:0;aspect-ratio:1;border-radius:0;font-size:32px}
+</style>
+<script>
+const sec=title=>{const d=document.createElement('div');d.innerHTML='<h3>'+title+'</h3>';document.body.append(d);return d;};
+const el=(box,tag)=>{const e=document.createElement(tag);box.append(e);return e;};
+
+// ----- quick timer -----
+const qt=sec('Quick timer');
+[1,5,10,15,30].forEach(m=>btn(qt,m+' min',()=>countdown(m*60)));
+
+// ----- all faces in one list -----
+const NF=[]; // notun face er nam: ['Name 1','Name 2']
+[...f2.options].slice(1).forEach((o,i)=>f1.add(new Option(NF[i]||'Face '+(42+i),'n'+i)));
+f2.style.display='none';f1.options[0].text='All faces';
+f1.onchange=()=>{const x=f1.value;if(!x)return;
+  go(x[0]=='n'?'f2?i='+x.slice(1):'face?i='+x);};
+
+// ----- all games + levels -----
+g2.style.display='none';g1.options[0].text='All games';
+kinds.forEach((k,i)=>g1.add(new Option(k[0]+' (levels)','k'+i)));
+const lv=document.createElement('select');
+for(let i=1;i<=10;i++)lv.add(new Option('Level '+i,i-1));
+g1.after(lv);
+g1.onchange=lv.onchange=()=>{const x=g1.value;if(!x)return;
+  x[0]=='k'?game2(+lv.value*5+ +x.slice(1)):game1(+x);};
+
+// ----- online quiz -----
+const qz=sec('Quiz (internet)'),qq=el(qz,'p'),qa=el(qz,'div');
+let list=[],score=0,num=0;
+function nextQ(){
+  qa.innerHTML='';
+  const x=list[num];
+  if(!x){qq.textContent='Score: '+score+'/'+list.length;return;}
+  const d=decodeURIComponent,right=d(x.correct_answer);
+  qq.textContent=d(x.question);send('msg?s=Question '+(num+1));
+  [right,...x.incorrect_answers.map(d)].sort(()=>Math.random()-.5).forEach(a=>
+    btn(qa,a,()=>{const ok=a==right;if(ok)score++;
+      say(ok?'Correct!':'Wrong. It is '+right);
+      num++;qa.innerHTML='';setTimeout(nextQ,2500);}));
+}
+btn(qz,'New quiz',async()=>{
+  qq.textContent='Loading...';
+  try{const r=await fetch('https://opentdb.com/api.php?amount=10&type=multiple&encode=url3986');
+    list=(await r.json()).results;if(!list.length)throw 0;
+    score=num=0;nextQ();
+  }catch(e){qq.textContent='Internet check kore 5 second pore abar tipo';}
+});
+
+// ----- music -----
+const mu=sec('Music');
+let ac=null;
+const stopM=()=>{if(ac){ac.close();ac=null;}au.pause();};
+function tune(notes){
+  stopM();ac=new AudioContext();let at=ac.currentTime;
+  notes.split(' ').forEach(n=>{
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.frequency.value=440*2**((+n-69)/12);g.gain.value=vl.value/40;
+    o.connect(g).connect(ac.destination);o.start(at);o.stop(at+.35);at+=.4;});
+}
+btn(mu,'Twinkle',()=>tune('60 60 67 67 69 69 67 65 65 64 64 62 62 60'));
+btn(mu,'Ode to Joy',()=>tune('64 64 65 67 67 65 64 62 60 60 62 64 64 62 62'));
+btn(mu,'Birthday',()=>tune('60 60 62 60 65 64 60 60 62 60 67 65'));
+btn(mu,'Stop',stopM);
+const mf=el(mu,'input');mf.type='file';mf.accept='audio/*';
+const au=el(mu,'audio');au.controls=true;
+mf.onchange=()=>{if(mf.files[0]){stopM();au.src=URL.createObjectURL(mf.files[0]);au.play();}};
+
+// ----- chess -----
+const cs=sec('Chess (tumi White)'),info=el(cs,'p'),hist=el(cs,'p'),bd=el(cs,'div');
+bd.id='bd';
+const game=new Chess(),PN={p:'Pawn',n:'Knight',b:'Bishop',r:'Rook',q:'Queen',k:'King'};
+const IC={p:'♟\uFE0E',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'},VAL={p:1,n:3,b:3.2,r:5,q:9,k:0};
+let sel=null,voice=true,wait2=0;
+const pro=el(cs,'select');
+['q','r','b','n'].forEach(p=>pro.add(new Option('Promote: '+PN[p],p)));
+function draw(){
+  bd.innerHTML='';
+  const hints=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
+  game.board().forEach((row,y)=>row.forEach((p,x)=>{
+    const sq='abcdefgh'[x]+(8-y),b=btn(bd,p?IC[p.type]:'',()=>tap(sq));
+    b.style.background=sq==sel?'#f7d046':hints.includes(sq)?'#7bd88f':(x+y)%2?'#4a7a96':'#a9cbe0';
+    if(p)b.style.color=p.color=='w'?'#fff':'#000';
+  }));
+  info.textContent=game.in_checkmate()?'Checkmate!':game.in_draw()||game.in_stalemate()?'Draw':
+    (game.turn()=='w'?'Your move':'Thinking...')+(game.in_check()?' (Check)':'');
+  hist.textContent='Moves: '+game.history().slice(-8).join(', ');
+}
+function announce(m){
+  let t=(m.color=='w'?'White ':'Black ')+PN[m.piece]+' '+m.from+' to '+m.to;
+  if(m.san.startsWith('O-O'))t+=', castle';
+  if(game.in_checkmate())t+=', checkmate';else if(game.in_check())t+=', check';
+  voice?say(t):send('msg?s='+t);
+}
+function tap(sq){
+  if(game.turn()!='w'||game.game_over())return;
+  const m=sel&&game.move({from:sel,to:sq,promotion:pro.value});
+  if(m){sel=null;announce(m);draw();wait2=setTimeout(reply,1500);return;}
+  const p=game.get(sq);sel=p&&p.color=='w'?sq:null;draw();
+}
+function worth(){
+  let s=0;
+  game.board().flat().forEach(p=>{if(p)s+=(p.color==game.turn()?1:-1)*VAL[p.type];});
+  return s;
+}
+function think(d){
+  if(game.in_checkmate())return -999-d;
+  if(game.in_draw()||game.in_stalemate())return 0;
+  if(!d)return worth();
+  let best=-9999;
+  for(const m of game.moves()){game.move(m);best=Math.max(best,-think(d-1));game.undo();}
+  return best;
+}
+function reply(){
+  if(game.game_over())return;
+  let best=-1e9,move;
+  for(const m of game.moves()){
+    game.move(m);const v=-think(1)+Math.random()*.2;game.undo();
+    if(v>best){best=v;move=m;}
+  }
+  const done=game.move(move);announce(done);draw();
+}
+btn(cs,'New game',()=>{clearTimeout(wait2);game.reset();sel=null;draw();});
+btn(cs,'Undo',()=>{clearTimeout(wait2);if(game.turn()=='w')game.undo();game.undo();sel=null;draw();});
+const vb2=btn(cs,'🔊 Voice: On',()=>{voice=!voice;
+  if(!voice&&window.speechSynthesis){speechSynthesis.cancel();talking=false;}
+  vb2.textContent=voice?'🔊 Voice: On':'🔇 Voice: Off';});
+draw();
+    </script>
