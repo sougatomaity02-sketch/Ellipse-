@@ -512,22 +512,23 @@ cs.querySelectorAll('button').forEach(b=>{
   };
 });
 newGame();
-
 // ----- online music -----
-mu.innerHTML='<h3>Music (online)</h3>';
-const find=el(mu,'input');find.placeholder='Gaan ba singer er nam';
-let found;
-const player=document.createElement('audio');player.controls=true;
-btn(mu,'🔍 Search',async()=>{
-  found.textContent='Loading...';
-  try{const r=await fetch('https://itunes.apple.com/search?media=music&limit=8&term='+encodeURIComponent(find.value));
-    const songs=(await r.json()).results;
-    found.textContent=songs.length?'':'Kichu pawa jay ni';
-    songs.forEach(s=>btn(found,'▶ '+s.trackName+' - '+s.artistName,()=>{player.src=s.previewUrl;player.play();}));
-  }catch(e){found.textContent='Internet check koro';}
+mu.innerHTML='<h3>Gaan (YouTube)</h3>';
+const find=el(mu,'input');find.placeholder='Gaan er nam ba YouTube link';
+const yt=document.createElement('iframe');
+yt.style.cssText='width:100%;aspect-ratio:16/9;border:0;display:none';
+yt.allow='autoplay; encrypted-media; fullscreen';
+btn(mu,'🔍 Gaan khojo',()=>{
+  if(find.value)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(find.value),'_blank');
 });
-found=el(mu,'div');mu.append(player);
-
+btn(mu,'▶ Play link',()=>{
+  const m=find.value.match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
+  if(!m){alert('YouTube link paste koro');return;}
+  yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';
+  yt.style.display='block';
+});
+btn(mu,'⏹ Stop',()=>{yt.src='';yt.style.display='none';});
+mu.append(yt);
 // ----- birthday countdown -----
 const bbox=document.createElement('div');bbox.id='bbox';
 document.querySelector('h2').after(bbox);
