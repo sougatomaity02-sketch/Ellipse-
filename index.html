@@ -22,7 +22,7 @@ input:not([type]){width:85%}
 
 <h3>Screen, alarm and wish</h3>
 <input id="tx" placeholder="Type text for screen (English)" maxlength="80"><button id="st">Show text</button><br>
-Alarm <input type="time" id="t"><button id="as">Stop ringing</button><button id="ao">Alarm off</button><br>
+Alarm <input type="time" id="t" autocomplete="off"><button id="as">Stop ringing</button><button id="ao">Alarm off</button><br>
 <input id="n" placeholder="Name (English)"><input type="date" id="d"><br>
 <button id="wb">Wish</button><button id="kb">Time</button><br>
 Volume <input type="range" id="vl" min="0" max="10">
@@ -71,19 +71,19 @@ cb.onclick=async()=>{
     cb.textContent='Connected';
   }catch(e){alert(e.message);return;}
   await send('time?e='+Math.floor(Date.now()/1000));
-  if(t.value){await wait();await send('alarm?t='+t.value);}
+  if(t.value&&t.value!='00:00'){await wait();await send('alarm?t='+t.value);}
   if(n.value&&d.value){await wait();await send('bday?n='+n.value+'&d='+d.value);}
 };
 
 // ---------- text, alarm, wish, volume ----------
-t.value=load('al');n.value=load('bn');d.value=load('bd');vl.value=load('vol')||6;
+t.value='00:00';n.value=load('bn');d.value=load('bd');vl.value=load('vol')||6;
 st.onclick=()=>{if(tx.value)go('msg?s='+tx.value);};
-t.onchange=()=>{if(t.value){save('al',t.value);go('alarm?t='+t.value);}};
+t.onchange=()=>{if(t.value)go('alarm?t='+t.value);};
 n.onchange=d.onchange=()=>{save('bn',n.value);save('bd',d.value);
   if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value);};
 vl.onchange=()=>{save('vol',vl.value);go('vol?v='+vl.value);};
 as.onclick=()=>go('stop');
-ao.onclick=()=>{t.value='';save('al','');go('off');};
+ao.onclick=()=>{t.value='00:00';go('off');};
 wb.onclick=()=>go('wish');
 kb.onclick=()=>go('clock');
 
@@ -287,4 +287,4 @@ am.onclick=()=>{
   rec.onend=()=>{if(on)rec.start();};
   rec.start();
 };
-</script>
+  </script>
