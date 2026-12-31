@@ -17,8 +17,7 @@ input:not([type]){width:85%}
 <button id="cb">Connect Bluetooth</button>
 
 <h3>Talk to Ellipse</h3>
-<input id="aq" placeholder="Ask Ellipse"><br>
-<button id="ab">Ask</button><button id="am">🎤 Hey Ellipse</button>
+<button id="am">🎤 Hey Ellipse</button>
 <p id="ar" aria-live="polite"></p>
 
 <h3>Screen, alarm and wish</h3>
@@ -251,7 +250,7 @@ function brain(s){
     [/dice/,['You got 1','You got 2','You got 3','You got 4','You got 5','You got 6']]
   ];
   const hit=list.find(x=>x[0].test(s));
-  if(!hit)return 'I am still learning that. Ask me time, math or a joke';
+  if(!hit)return 'I am still learning that. Say time, math or joke';
   return typeof hit[1]=='function'?hit[1]():pick(hit[1]);
 }
 function ask(text){
@@ -264,8 +263,6 @@ function ask(text){
   if(s=='stop'){halt();return send('stop');}
   say(brain(s));
 }
-ab.onclick=()=>{if(aq.value.trim())ask(aq.value);};
-aq.onkeydown=e=>{if(e.key=='Enter')ab.onclick();};
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
 const micOff=()=>{on=false;am.textContent='🎤 Hey Ellipse';};
@@ -291,4 +288,3 @@ am.onclick=()=>{
   rec.start();
 };
 </script>
-
