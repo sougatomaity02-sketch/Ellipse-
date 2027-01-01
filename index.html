@@ -100,7 +100,7 @@ function watch(){halt();mode=1;ms=0;run();}
 function pause(){if(!mode||paused)return;clearInterval(tid);ms+=mode*(Date.now()-mark);paused=true;}
 function resume(){if(paused){paused=false;run();}}
 const reset=()=>{halt();tick(0);};
-[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['Resume',resume],['↺ Reset',reset],
+[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['▶ Resume',resume],['↺ Reset',reset],
  ...[1,5,10,15,30].map(m=>[m+' min',()=>countdown(m*60)])].forEach(([x,f])=>btn(tm,x,f));
 
 // faces and games
@@ -610,10 +610,17 @@ const code=name=>name=='Chinese'?'zh-CN':LANG[name].split('-')[0];
 const translate=(x,name)=>gt(x,'en',code(name));
 const dress=(u,name)=>{u.lang=LANG[name];u.pitch=1.3;
   const v=synth.getVoices().find(v=>v.lang.startsWith(u.lang.slice(0,2))&&/female|zira|heera|samantha/i.test(v.name));if(v)u.voice=v;};
+const SAY={'Yes?':['হ্যাঁ?','हाँ?'],'Hello!':['নমস্কার!','नमस्ते!'],'Hi there!':['এই যে!','नमस्ते जी!'],
+ 'I am great! How are you?':['আমি খুব ভালো আছি! তুমি কেমন আছো?','मैं बहुत अच्छी हूँ! आप कैसे हैं?'],
+ 'Super happy today!':['আজ আমি খুব খুশি!','आज मैं बहुत खुश हूँ!'],'I am Ellipse, your robot friend':['আমি এলিপস, তোমার রোবট বন্ধু','मैं एलिप्स हूँ, आपकी रोबोट दोस्त'],
+ 'Good morning! Have a nice day':['সুপ্রভাত! দিনটা ভালো কাটুক','सुप्रभात! आपका दिन अच्छा हो'],'Good night! Sleep well':['শুভ রাত্রি! ভালো করে ঘুমাও','शुभ रात्रि! अच्छे से सोइए'],
+ 'You are welcome!':['স্বাগতম!','आपका स्वागत है!'],'Bye! See you soon':['বিদায়! আবার দেখা হবে','अलविदा! फिर मिलेंगे'],
+ 'Please drink some water':['একটু জল খাও','थोड़ा पानी पी लीजिए'],'Correct!':['ঠিক হয়েছে!','सही जवाब!'],'Time is up!':['সময় শেষ!','समय पूरा हुआ!']};
 let turn=0;
 if(synth)synth.speak=async u=>{
   const me2=++turn;let name=lang.value;
-  if(name!='English')try{u.text=await translate(u.text,name);}catch(e){name='English';}
+  const own=SAY[u.text]&&{Bengali:SAY[u.text][0],Hindi:SAY[u.text][1]}[name];
+  if(own)u.text=own;else if(name!='English')try{u.text=await translate(u.text,name);}catch(e){name='English';}
   if(me2!=turn)return;
   dress(u,name);native(u);
 };
@@ -627,45 +634,64 @@ cb.onclick=async()=>{
   speakIn((HI[lang.value]||'Hi')+' '+who,lang.value);
 };
 
-// lessons
-const UNITS={Greetings:['Hello','Thank you','Good morning','Good night','How are you?'],Basics:['Yes','No','Please','Sorry','Goodbye'],
- Numbers:['One','Two','Three','Four','Five'],Food:['Water','Rice','Milk','Bread','Fruit'],Family:['Mother','Father','Brother','Sister','Friend']};
-const FIXED={
- Bengali:['নমস্কার,ধন্যবাদ,সুপ্রভাত,শুভ রাত্রি,আপনি কেমন আছেন?','হ্যাঁ,না,দয়া করে,দুঃখিত,বিদায়','এক,দুই,তিন,চার,পাঁচ','জল,ভাত,দুধ,পাউরুটি,ফল','মা,বাবা,ভাই,বোন,বন্ধু'],
- Hindi:['नमस्ते,धन्यवाद,सुप्रभात,शुभ रात्रि,आप कैसे हैं?','हाँ,नहीं,कृपया,माफ़ कीजिए,अलविदा','एक,दो,तीन,चार,पाँच','पानी,चावल,दूध,रोटी,फल','माँ,पिता,भाई,बहन,दोस्त']};
+// lessons: teach, rule, recall, build a sentence, review
+const COURSE={
+Hindi:['Read as written in the English spelling. "aa" is a long a. "n" after a long vowel is often nasal.',[
+ ['Greetings','Word order is subject, object, verb. The verb comes last.','नमस्ते|namaste|Hello;धन्यवाद|dhanyavaad|Thank you;हाँ|haan|Yes;नहीं|nahin|No','Yes, thank you|हाँ धन्यवाद;No, thank you|नहीं धन्यवाद'],
+ ['About me','मैं (I) takes हूँ. आप (you) takes हैं. One thing or person takes है.','मैं|main|I;आप|aap|You;नाम|naam|Name;है|hai|Is','My name is Ravi|मेरा नाम रवि है;How are you?|आप कैसे हैं;I am fine|मैं ठीक हूँ'],
+ ['Food','To say you want something: मुझे + thing + चाहिए.','पानी|paani|Water;चावल|chaaval|Rice;दूध|doodh|Milk;चाहिए|chaahiye|Want','I want water|मुझे पानी चाहिए;I want milk|मुझे दूध चाहिए']]],
+Spanish:['a = ah, e = eh, i = ee, o = oh, u = oo. The letter h is silent.',[
+ ['Greetings','Questions start with ¿ and end with ?.','Hola|OH-lah|Hello;Gracias|GRAH-syahs|Thank you;Sí|see|Yes;No|noh|No','Yes, thank you|Sí, gracias;No, thank you|No, gracias'],
+ ['About me','Use estoy for how you feel. The word for "I" is usually left out.','Yo|yoh|I;Tú|too|You;Nombre|NOHM-breh|Name;Bien|byehn|Fine','My name is Ravi|Me llamo Ravi;How are you?|¿Cómo estás?;I am fine|Estoy bien'],
+ ['Food','The verb ending shows who: quiero = I want, quieres = you want.','Agua|AH-gwah|Water;Arroz|ah-ROHS|Rice;Leche|LEH-cheh|Milk;Quiero|KYEH-roh|I want','I want water|Quiero agua;I want milk, please|Quiero leche, por favor']]],
+French:['Last consonants are usually silent. "ou" = oo, "oi" = wa.',[
+ ['Greetings','Bonjour is used in the day, bonsoir in the evening.','Bonjour|bohn-ZHOOR|Hello;Merci|mehr-SEE|Thank you;Oui|wee|Yes;Non|nohn|No','Yes, thank you|Oui, merci;No, thank you|Non, merci'],
+ ['About me','je = I, tu = you (friend). For health French says "I go well".','Je|zhuh|I;Tu|tü|You;Nom|nohn|Name;Bien|byan|Well','My name is Ravi|Je m’appelle Ravi;How are you?|Comment ça va ?;I am fine|Je vais bien'],
+ ['Food','"Some" is du (masculine), de la (feminine), de l’ before a vowel.','Eau|oh|Water;Riz|ree|Rice;Lait|leh|Milk;Je voudrais|zhuh voo-DREH|I would like','I would like some water|Je voudrais de l’eau;I would like some milk|Je voudrais du lait']]],
+Japanese:['a, i, u, e, o are short and clear. Double letters are held longer.',[
+ ['Greetings','こんにちは is a daytime hello.','こんにちは|konnichiwa|Hello;ありがとう|arigatou|Thank you;はい|hai|Yes;いいえ|iie|No','Yes, thank you|はい ありがとう;No, thank you|いいえ ありがとう'],
+ ['About me','The verb or です comes last. は (said "wa") marks the topic. の shows belonging.','わたし|watashi|I;あなた|anata|You;なまえ|namae|Name;げんき|genki|Fine','I am Ravi|わたし は ラビ です;My name is Ravi|わたし の なまえ は ラビ です;I am fine|げんき です'],
+ ['Food','To ask for something: thing + を (said "o") + ください.','みず|mizu|Water;ごはん|gohan|Rice;ぎゅうにゅう|gyuunyuu|Milk;ください|kudasai|Please give','Water, please|みず を ください;Rice, please|ごはん を ください']]]};
 les.innerHTML='<h3>Learn a language</h3><select></select><p></p><div></div>';
 const pickL=les.querySelector('select'),stat=les.querySelector('p'),area=les.querySelector('div');
-Object.keys(LANG).filter(k=>k!='English').forEach(k=>pickL.add(new Option(k,k)));
-pickL.value=load('learn')||'Bengali';
-const done=()=>+load('done_'+pickL.value)||0,xp=()=>+load('xp')||0;
+Object.keys(COURSE).forEach(k=>pickL.add(new Option(k,k)));
+pickL.value=COURSE[load('learn')]?load('learn'):'Hindi';
+const done=()=>+load('c_'+pickL.value)||0,xp=()=>+load('xp')||0;
 const opt=(x,f)=>{const b=btn(area,x,f);b.className='opt';return b;};
-function home(){
-  stat.textContent='⭐ XP '+xp();area.innerHTML='';
-  Object.keys(UNITS).forEach((u,i)=>{const open=i<=done();
-    opt((i<done()?'✅ ':open?'▶ ':'🔒 ')+u,()=>open&&lesson(i));});
+const mix=a=>[...a].sort(()=>Math.random()-.5);
+const words=u=>u[2].split(';').map(w=>w.split('|'));
+const show=(top,...rows)=>{stat.textContent=top;area.innerHTML='';rows.forEach(x=>{const p=document.createElement('p');p.textContent=x;area.append(p);});};
+function home(msg){
+  const [sound,units]=COURSE[pickL.value];
+  show(msg||'⭐ XP '+xp(),'Pronunciation: '+sound);
+  units.forEach((u,i)=>opt((i<done()?'✅ ':i<=done()?'▶ ':'🔒 ')+u[0],()=>i<=done()&&lesson(i)));
 }
 pickL.onchange=()=>{save('learn',pickL.value);home();};
-async function lesson(i){
-  const name=pickL.value,words=Object.values(UNITS)[i];area.innerHTML='';stat.textContent='Loading...';
-  let tr;
-  try{const key='tr2_'+name+i;tr=FIXED[name]?FIXED[name][i].split(','):JSON.parse(load(key)||'null');
-    if(!tr){tr=await Promise.all(words.map(w=>translate(w,name)));save(key,JSON.stringify(tr));}
-  }catch(e){home();stat.textContent='Could not load. Check internet.';return;}
-  let hearts=3,good=0;const queue=[0,1,2,3,4].sort(()=>Math.random()-.5).flatMap(k=>[[k,0]]).concat([0,1,2,3,4].sort(()=>Math.random()-.5).map(k=>[k,1]));
-  (function ask1(){
-    area.innerHTML='';
-    if(!hearts||!queue.length){
-      const win=hearts>0;if(win){save('xp',xp()+10);if(i==done())save('done_'+name,i+1);}
-      home();stat.textContent=(win?'Lesson complete! +10 XP':'No hearts left. Try again.')+' | XP '+xp();return;}
-    const [k,rev]=queue.shift(),right=rev?tr[k]:words[k];
-    stat.textContent='❤️ '+hearts+'  |  '+good+'/10  |  '+(rev?'How do you say "'+words[k]+'"?':'What does "'+tr[k]+'" mean?');
-    if(!rev){speakIn(tr[k],name);opt('🔊 Listen',()=>speakIn(tr[k],name));}
-    const others=[0,1,2,3,4].filter(j=>j!=k).sort(()=>Math.random()-.5).slice(0,2);
-    [k,...others].sort(()=>Math.random()-.5).forEach(j=>{const x=rev?tr[j]:words[j];
-      opt(x,()=>{const ok=x==right;if(ok)good++;else{hearts--;queue.push([k,rev]);}
-        if(rev)speakIn(tr[k],name);
-        area.innerHTML='';stat.textContent=ok?'✅ Correct!':'❌ Answer: '+right;setTimeout(ask1,1800);});});
-  })();
+function lesson(i){
+  const name=pickL.value,units=COURSE[name][1],unit=units[i],W=words(unit),old=units.slice(0,i).flatMap(words);
+  const steps=[];
+  const next=()=>steps.length?steps.shift()():finish();
+  const finish=()=>{save('xp',xp()+10);if(i==done())save('c_'+name,i+1);home('Lesson complete! +10 XP');};
+  const teach=w=>()=>{show('New word',w[0],'Say: '+w[1],'Meaning: '+w[2]);speakIn(w[0],name);
+    opt('🔊 Listen',()=>speakIn(w[0],name));opt('Next',next);};
+  const quiz=(w,rev)=>()=>{const right=rev?w[0]:w[2];
+    show(rev?'How do you say "'+w[2]+'"?':'What does "'+w[0]+'" mean?');
+    const others=mix(W.filter(x=>x[0]!=w[0])).slice(0,2);
+    mix([w,...others]).forEach(o=>{const x=rev?o[0]:o[2];opt(x,()=>{
+      const ok=x==right;if(!ok)steps.push(quiz(w,rev));speakIn(w[0],name);
+      show(ok?'✅ Correct!':'❌ Answer: '+right,w[0]+' ('+w[1]+') = '+w[2]);opt('Next',next);});});};
+  const build=pair=>()=>{const [en,full]=pair.split('|'),parts=full.split(' ');let made=[];
+    show('Build: '+en);const line=document.createElement('p');line.textContent='...';area.append(line);
+    mix(parts).forEach(x=>{const b=btn(area,x,()=>{made.push(x);b.disabled=true;b.style.opacity=.3;line.textContent=made.join(' ');
+      if(made.length<parts.length)return;
+      const ok=made.join(' ')==full;if(!ok)steps.push(build(pair));speakIn(full,name);
+      show(ok?'✅ Correct!':'❌ Correct order:',full);opt('Next',next);});});};
+  W.forEach(w=>steps.push(teach(w),quiz(w,false)));
+  steps.push(()=>{show('Rule',unit[1]);opt('Next',next);});
+  mix(W).forEach(w=>steps.push(quiz(w,true)));
+  mix(old).slice(0,2).forEach(w=>steps.push(quiz(w,true)));
+  unit[3].split(';').forEach(s=>steps.push(build(s)));
+  next();
 }
 home();
 
