@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ellipse</title>
+<link rel="manifest" href="manifest.json">
 <style>
 :root{color-scheme:dark}
 body{font-family:system-ui,sans-serif;text-align:center;background:#07131f;color:#e8f6ff;max-width:540px;margin:auto;padding:8px}
@@ -18,29 +19,40 @@ button{background:#4cc9f0;color:#00111c;user-select:none}
 @keyframes dance{from{transform:rotate(-6deg) scale(.9);color:#ffd166}to{transform:rotate(6deg) scale(1.15);color:#ff5da2}}
 </style>
 <h2>Ellipse</h2><div id="bbox"></div>
-<button id="cb">Connect Bluetooth</button>
-<h3>Talk to Ellipse</h3><button id="am">🎤 Hey Ellipse</button><p id="ar"></p>
-<h3>Screen, alarm and wish</h3>
-<input id="tx" class="w" placeholder="Type text for screen (English)" maxlength="80"><button id="st">Show text</button><br>
-Alarm <input type="time" id="t" autocomplete="off"><button id="as">Stop ringing</button><button id="ao">Alarm off</button><br>
-<input id="n" placeholder="Name (English)"><input type="date" id="d"><br>
-<button id="wb">Wish</button><button id="kb">Time</button><br>
-Volume <input type="range" id="vl" min="0" max="10">
-<h3 id="tv">00:00</h3>
-<input id="mm" type="number" min="0" placeholder="Minutes"><input id="se" type="number" min="0" placeholder="Seconds"><div id="tm"></div>
-<h3>Faces and games</h3><button id="auto">Auto faces</button><br>
-<select id="f1"><option value="">All faces</option></select><br>
-<select id="g1"><option value="">All games</option></select><select id="lv"></select><div id="joy"></div>
-<h3>Play on phone</h3><div id="local"></div><canvas id="c" width="128" height="64"></canvas>
-<h3>Video or picture</h3><video id="v" playsinline style="display:none"></video>
-<canvas id="vc" width="128" height="64"></canvas><br>Zoom <input type="range" id="vz" value="0"><br>
-<input type="file" id="vf" accept="video/*,image/*"><br><button id="vb">Play on OLED</button>
-<h3>Reminder and more</h3><input id="rt" class="w" placeholder="Reminder (English)"><input id="rm" type="number" min="1" placeholder="Minutes"><div id="ex"></div>
-<h3>Quiz</h3><p id="qq"></p><div id="qa"></div><button id="qn">New quiz</button>
-<h3>Song (YouTube)</h3><input id="song" class="w" placeholder="Song name or YouTube link"><div id="mu"></div>
-<iframe id="yt" hidden allow="autoplay; encrypted-media; fullscreen" style="width:100%;aspect-ratio:16/9;border:0"></iframe>
-<h3>Chess</h3><p id="info">Tap New game to start</p><div id="bd" hidden></div><p id="hist"></p>
-<select id="pro"><option value="q">Promote: Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select><div id="cc"></div>
+<section data-t="Home">
+<div class="card"><button id="cb">Connect Bluetooth</button><button id="am">🎤 Voice: Off</button><p id="ar"></p></div>
+<div class="card"><h3>Screen</h3><input id="tx" class="w" placeholder="Text for screen (English)" maxlength="80"><button id="st">Show text</button>
+<h3>Alarm and birthday</h3><input type="time" id="t" autocomplete="off"><button id="as">Stop ringing</button><button id="ao">Alarm off</button><br>
+<input id="n" placeholder="Birthday name"><input type="date" id="d"><br><button id="wb">Wish</button><button id="kb">Time</button><br>Volume <input type="range" id="vl" min="0" max="10"></div>
+</section>
+<section data-t="Tools">
+<div class="card"><h3 id="tv">00:00</h3><input id="mm" type="number" min="0" placeholder="Minutes"><input id="se" type="number" min="0" placeholder="Seconds"><div id="tm"></div></div>
+<div class="card"><h3>Reminder and more</h3><input id="rt" class="w" placeholder="Reminder (English)"><input id="rm" type="number" min="1" placeholder="Minutes"><div id="ex"></div></div>
+</section>
+<section data-t="Play">
+<div class="card"><h3>Faces and games</h3><button id="auto">Auto faces</button><br><select id="f1"><option value="">All faces</option></select><br>
+<select id="g1"><option value="">All games</option></select><select id="lv"></select><div id="joy"></div></div>
+<div class="card"><h3>Play on phone</h3><div id="local"></div><canvas id="c" width="128" height="64"></canvas></div>
+<div class="card"><h3>Chess</h3><p id="info">Tap New game to start</p><div id="bd" hidden></div><p id="hist"></p>
+<select id="pro"><option value="q">Promote: Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select><div id="cc"></div></div>
+<div class="card"><h3>Quiz</h3><p id="qq"></p><div id="qa"></div><button id="qn">New quiz</button></div>
+</section>
+<section data-t="Media">
+<div class="card"><h3>Song (YouTube)</h3><input id="song" class="w" placeholder="Song name or YouTube link"><div id="mu"></div>
+<iframe id="yt" hidden allow="autoplay; encrypted-media; fullscreen" style="width:100%;aspect-ratio:16/9;border:0"></iframe></div>
+<div class="card"><h3>Video or picture</h3><video id="v" playsinline style="display:none"></video><canvas id="vc" width="128" height="64"></canvas><br>
+Zoom <input type="range" id="vz" value="0"><br><input type="file" id="vf" accept="video/*,image/*"><br><button id="vb">Play on OLED</button></div>
+</section>
+<section data-t="Learn"><div class="card" id="les"></div></section>
+<nav id="nav"></nav>
+<style>
+body{padding-bottom:90px}.card{background:#0e2233;border-radius:18px;padding:10px;margin:12px 0}h3{margin:8px 0}
+input,select{background:#1c354a;color:#fff;max-width:95%;box-sizing:border-box}
+#nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:#0a1a29;padding:6px;z-index:9}
+#nav button{flex:1;max-width:100px;padding:12px 2px;margin:2px;font-size:14px;background:#1c354a;color:#fff}
+#nav button.on{background:#4cc9f0;color:#00111c}
+#les button.opt{display:block;width:90%;margin:8px auto}
+</style>
 <style>[hidden]{display:none!important}</style>
 <script>
 const btn=(box,text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;box.append(b);return b;};
@@ -90,7 +102,7 @@ function watch(){halt();mode=1;ms=0;run();}
 function pause(){if(!mode||paused)return;clearInterval(tid);ms+=mode*(Date.now()-mark);paused=true;}
 function resume(){if(paused){paused=false;run();}}
 const reset=()=>{halt();tick(0);};
-[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],[' Resume',resume],['↺ Reset',reset],
+[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['⏵ Resume',resume],['↺ Reset',reset],
  ...[1,5,10,15,30].map(m=>[m+' min',()=>countdown(m*60)])].forEach(([x,f])=>btn(tm,x,f));
 
 // faces and games
@@ -262,31 +274,37 @@ function ask(x){
   if(/^face \d+$/.test(s)&&num>=1&&num<=50)return go('f2?i='+(num-1));
   if(/^(left|right|up|down|jump|fire|tap)$/.test(s))return send(/left|down/.test(s)?'L':/right|up/.test(s)?'R':'J');
   if(s=='stop'){halt();return send('stop');}
-  say(brain(s));
+  const reply_=brain(s);if(woke||!reply_.startsWith('I am still'))say(reply_);
 }
 const R=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
-const micOff=()=>{on=false;am.textContent='🎤 Hey Ellipse';};
-am.onclick=()=>{
-  if(!R){alert('Voice needs Chrome');return;}
-  if(on){micOff();rec.stop();return;}
-  on=true;am.textContent='Listening... (tap to stop)';
-  rec=new R();rec.lang='en-IN';rec.continuous=true;rec.maxAlternatives=5;
-  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){
-    if(!e.results[i].isFinal||talking)continue;
-    const list=[...e.results[i]].map(a=>a.transcript.trim().toLowerCase());
-    const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips)\b/;
-    const hit=list.find(x=>WAKE.test(x));
-    let s;
-    if(hit){s=hit.split(WAKE).pop().trim();if(!s){awake=Date.now()+8000;say('Yes?');continue;}}
-    else if(Date.now()<awake)s=list[0];
-    else continue;
-    awake=0;ask(s);
-  }};
-  rec.onerror=e=>{if(e.error=='not-allowed')micOff();};
-  rec.onend=()=>{if(on)rec.start();};
-  rec.start();
+let woke=false,lock=null;
+const label=()=>am.textContent=on?'🎤 Voice: On':'🎤 Voice: Off';
+const holdScreen=async()=>{try{if(on&&document.visibilityState=='visible')lock=await navigator.wakeLock.request('screen');}catch(e){}};
+document.addEventListener('visibilitychange',holdScreen);
+const toEnglish=async x=>{
+  const code=vcode().split('-')[0];
+  if(code=='en'||/^[\x00-\x7F]*$/.test(x))return x;
+  try{const j=await(await fetch('https://api.mymemory.translated.net/get?langpair='+code+'|en&q='+encodeURIComponent(x))).json();
+    return +j.responseStatus==200?j.responseData.translatedText.toLowerCase().replace(/[.?!]+$/,''):x;}catch(e){return x;}
 };
+function listen(){
+  if(!R){alert('Voice needs Chrome');return;}
+  on=true;save('mic','1');label();holdScreen();
+  rec=new R();rec.lang=vcode();rec.continuous=true;
+  rec.onresult=async e=>{for(let i=e.resultIndex;i<e.results.length;i++){
+    if(!e.results[i].isFinal||talking)continue;
+    let x=await toEnglish(e.results[i][0].transcript.trim().toLowerCase());
+    const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips)\b/;
+    woke=WAKE.test(x);
+    if(woke){x=x.split(WAKE).pop().trim();if(!x){say('Yes?');continue;}}
+    ask(x);
+  }};
+  rec.onerror=e=>{if(e.error=='not-allowed'){on=false;label();}};
+  rec.onend=()=>{if(on){rec.lang=vcode();try{rec.start();}catch(e){}}};
+  rec.start();
+}
+am.onclick=()=>{if(on){on=false;save('mic','');label();rec.stop();if(lock)lock.release();}else listen();};
 
 // quiz
 let list=[],right=0,num=0;
@@ -564,5 +582,102 @@ ask=text=>{
   }
   oldAsk3(text);
 };
+}
+</script>
+<script>
+{
+const LANG={English:'en-IN',Bengali:'bn-IN',Hindi:'hi-IN',Tamil:'ta-IN',Telugu:'te-IN',Marathi:'mr-IN',Gujarati:'gu-IN',Kannada:'kn-IN',
+ Malayalam:'ml-IN',Urdu:'ur-PK',Spanish:'es-ES',French:'fr-FR',German:'de-DE',Italian:'it-IT',Japanese:'ja-JP',Korean:'ko-KR',
+ Chinese:'zh-CN',Arabic:'ar-SA',Russian:'ru-RU',Portuguese:'pt-BR'};
+const HI={Bengali:'হাই',Hindi:'हाय',Tamil:'ஹாய்',Telugu:'హాయ్',Marathi:'हाय',Gujarati:'હાય',Kannada:'ಹಾಯ್',Malayalam:'ഹായ്',Urdu:'ہائے',
+ Spanish:'Hola',French:'Salut',German:'Hallo',Italian:'Ciao',Japanese:'こんにちは',Korean:'안녕',Chinese:'你好',Arabic:'مرحبا',Russian:'Привет',Portuguese:'Oi'};
+const card=document.createElement('div');card.className='card';
+card.innerHTML='<h3>My Ellipse</h3><input placeholder="Your name (English)"><br>Voice language <select></select>';
+cb.parentNode.after(card);
+const nameBox=card.querySelector('input'),lang=card.querySelector('select');
+Object.keys(LANG).forEach(k=>lang.add(new Option(k,k)));
+nameBox.value=load('owner');nameBox.onchange=()=>save('owner',nameBox.value);
+lang.value=load('vlang')||'English';
+window.vcode=()=>LANG[lang.value];
+lang.onchange=()=>{save('vlang',lang.value);if(on)rec.stop();};
+const synth=window.speechSynthesis,native=synth&&synth.speak.bind(synth);
+const code=name=>name=='Chinese'?'zh-CN':LANG[name].split('-')[0];
+const translate=async(x,name)=>{
+  const j=await(await fetch('https://api.mymemory.translated.net/get?langpair=en|'+code(name)+'&q='+encodeURIComponent(x.slice(0,450)))).json();
+  if(+j.responseStatus!=200)throw 0;return j.responseData.translatedText;};
+const dress=(u,name)=>{u.lang=LANG[name];u.pitch=1.3;
+  const v=synth.getVoices().find(v=>v.lang.startsWith(u.lang.slice(0,2))&&/female|zira|heera|samantha/i.test(v.name));if(v)u.voice=v;};
+let turn=0;
+if(synth)synth.speak=async u=>{
+  const me2=++turn;let name=lang.value;
+  if(name!='English')try{u.text=await translate(u.text,name);}catch(e){name='English';}
+  if(me2!=turn)return;
+  dress(u,name);native(u);
+};
+const speakIn=(x,name)=>{if(!synth)return;turn++;synth.cancel();
+  const u=new SpeechSynthesisUtterance(x);dress(u,name);u.rate=.85;
+  talking=true;u.onend=u.onerror=()=>setTimeout(()=>talking=false,300);native(u);setTimeout(()=>talking=false,6000);};
+const connect=cb.onclick;
+cb.onclick=async()=>{
+  await connect();if(!ch)return;
+  const who=nameBox.value.trim();ar.textContent='Hi '+who;send('msg?s=Hi '+who);
+  speakIn((HI[lang.value]||'Hi')+' '+who,lang.value);
+};
+
+// lessons
+const UNITS={Greetings:['Hello','Thank you','Good morning','Good night','How are you?'],Basics:['Yes','No','Please','Sorry','Goodbye'],
+ Numbers:['One','Two','Three','Four','Five'],Food:['Water','Rice','Milk','Bread','Fruit'],Family:['Mother','Father','Brother','Sister','Friend']};
+les.innerHTML='<h3>Learn a language</h3><select></select><p></p><div></div>';
+const pickL=les.querySelector('select'),stat=les.querySelector('p'),area=les.querySelector('div');
+Object.keys(LANG).filter(k=>k!='English').forEach(k=>pickL.add(new Option(k,k)));
+pickL.value=load('learn')||'Bengali';
+const done=()=>+load('done_'+pickL.value)||0,xp=()=>+load('xp')||0;
+const opt=(x,f)=>{const b=btn(area,x,f);b.className='opt';return b;};
+function home(){
+  stat.textContent='⭐ XP '+xp();area.innerHTML='';
+  Object.keys(UNITS).forEach((u,i)=>{const open=i<=done();
+    opt((i<done()?'✅ ':open?'▶ ':'🔒 ')+u,()=>open&&lesson(i));});
+}
+pickL.onchange=()=>{save('learn',pickL.value);home();};
+async function lesson(i){
+  const name=pickL.value,words=Object.values(UNITS)[i];area.innerHTML='';stat.textContent='Loading...';
+  let tr;
+  try{const key='tr_'+name+i;tr=JSON.parse(load(key)||'null');
+    if(!tr){tr=await Promise.all(words.map(w=>translate(w,name)));save(key,JSON.stringify(tr));}
+  }catch(e){home();stat.textContent='Could not load. Check internet.';return;}
+  let hearts=3,good=0;const queue=[0,1,2,3,4].sort(()=>Math.random()-.5).flatMap(k=>[[k,0]]).concat([0,1,2,3,4].sort(()=>Math.random()-.5).map(k=>[k,1]));
+  (function ask1(){
+    area.innerHTML='';
+    if(!hearts||!queue.length){
+      const win=hearts>0;if(win){save('xp',xp()+10);if(i==done())save('done_'+name,i+1);}
+      home();stat.textContent=(win?'Lesson complete! +10 XP':'No hearts left. Try again.')+' | XP '+xp();return;}
+    const [k,rev]=queue.shift(),right=rev?tr[k]:words[k];
+    stat.textContent='❤️ '+hearts+'  |  '+good+'/10  |  '+(rev?'How do you say "'+words[k]+'"?':'What does "'+tr[k]+'" mean?');
+    if(!rev){speakIn(tr[k],name);opt('🔊 Listen',()=>speakIn(tr[k],name));}
+    const others=[0,1,2,3,4].filter(j=>j!=k).sort(()=>Math.random()-.5).slice(0,2);
+    [k,...others].sort(()=>Math.random()-.5).forEach(j=>{const x=rev?tr[j]:words[j];
+      opt(x,()=>{const ok=x==right;if(ok)good++;else{hearts--;queue.push([k,rev]);}
+        if(rev)speakIn(tr[k],name);
+        area.innerHTML='';stat.textContent=ok?'✅ Correct!':'❌ Answer: '+right;setTimeout(ask1,1800);});});
+  })();
+}
+home();
+
+// tabs, also by voice
+const tabs=[...document.querySelectorAll('section')];
+const openTab=x=>{tabs.forEach(s=>s.hidden=s.dataset.t!=x);[...nav.children].forEach(b=>b.className=b.dataset.t==x?'on':'');scrollTo(0,0);};
+[['🏠 Home','Home'],['⏱ Tools','Tools'],['🎮 Play','Play'],['🎵 Media','Media'],['📚 Learn','Learn']].forEach(([x,id])=>btn(nav,x,()=>openTab(id)).dataset.t=id);
+openTab('Home');
+const oldAsk4=ask;
+ask=text=>{
+  const x=text.toLowerCase().trim(),m=x.match(/^(?:open|go to|show) (home|tools|play|games|media|learn)/);
+  if(m){wake();const id=m[1]=='games'?'play':m[1];return openTab(id[0].toUpperCase()+id.slice(1));}
+  if(/chess|new game|quiz|play (pong|catch|flappy|dino|car)/.test(x))openTab('Play');
+  if(x.includes('start lesson')){wake();openTab('Learn');return lesson(Math.min(done(),4));}
+  const o=x.match(/^(?:option|answer) (\d|one|two|three)/),opts=[...area.querySelectorAll('.opt')].filter(b=>b.textContent!='🔊 Listen');
+  if(o&&!les.parentNode.hidden&&opts.length){const b=opts[(+o[1]||['one','two','three'].indexOf(o[1])+1)-1];if(b)return b.click();}
+  oldAsk4(text);
+};
+if(load('mic'))listen();
 }
 </script>
