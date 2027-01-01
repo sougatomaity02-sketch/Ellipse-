@@ -280,18 +280,13 @@ let woke=false,lock=null;
 const label=()=>am.textContent=on?'🎤 Voice: On':'🎤 Voice: Off';
 const holdScreen=async()=>{try{if(on&&document.visibilityState=='visible')lock=await navigator.wakeLock.request('screen');}catch(e){}};
 document.addEventListener('visibilitychange',holdScreen);
-const toEnglish=async x=>{
-  const code=vcode().split('-')[0];
-  if(code=='en'||/^[\x00-\x7F]*$/.test(x))return x;
-  try{return (await gt(x,code,'en')).toLowerCase().replace(/[.?!]+$/,'');}catch(e){return x;}
-};
 function listen(){
   if(!R){alert('Voice needs Chrome');return;}
   on=true;save('mic','1');label();holdScreen();
   rec=new R();rec.lang=vcode();rec.continuous=true;
   rec.onresult=async e=>{for(let i=e.resultIndex;i<e.results.length;i++){
     if(!e.results[i].isFinal||talking)continue;
-    let x=await toEnglish(e.results[i][0].transcript.trim().toLowerCase());
+    let x=e.results[i][0].transcript.trim().toLowerCase();
     const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips)\b/;
     woke=WAKE.test(x);
     if(woke){x=x.split(WAKE).pop().trim();if(!x){say('Yes?');continue;}}
@@ -583,59 +578,15 @@ ask=text=>{
 </script>
 <script>
 {
-const memo=new Map(); // remember translations, never wait more than 2.5 s
-window.gt=async(x,from,to)=>{
-  const key=from+to+x;if(memo.has(key))return memo.get(key);
-  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),2500);
-  try{const j=await(await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl='+from+'&tl='+to+'&q='+encodeURIComponent(x),{signal:stop.signal})).json();
-    const y=j[0].map(a=>a[0]).join('');memo.set(key,y);return y;
-  }finally{clearTimeout(timer);}
-};
-const LANG={English:'en-IN',Bengali:'bn-IN',Hindi:'hi-IN',Tamil:'ta-IN',Telugu:'te-IN',Marathi:'mr-IN',Gujarati:'gu-IN',Kannada:'kn-IN',
- Malayalam:'ml-IN',Urdu:'ur-PK',Spanish:'es-ES',French:'fr-FR',German:'de-DE',Italian:'it-IT',Japanese:'ja-JP',Korean:'ko-KR',
- Chinese:'zh-CN',Arabic:'ar-SA',Russian:'ru-RU',Portuguese:'pt-BR'};
-const HI={Bengali:'হাই',Hindi:'हाय',Tamil:'ஹாய்',Telugu:'హాయ్',Marathi:'हाय',Gujarati:'હાય',Kannada:'ಹಾಯ್',Malayalam:'ഹായ്',Urdu:'ہائے',
- Spanish:'Hola',French:'Salut',German:'Hallo',Italian:'Ciao',Japanese:'こんにちは',Korean:'안녕',Chinese:'你好',Arabic:'مرحبا',Russian:'Привет',Portuguese:'Oi'};
-const card=document.createElement('div');card.className='card';
-card.innerHTML='<h3>My Ellipse</h3><input placeholder="Your name (English)"><br>Voice language <select></select>';
-cb.parentNode.after(card);
-const nameBox=card.querySelector('input'),lang=card.querySelector('select');
-Object.keys(LANG).forEach(k=>lang.add(new Option(k,k)));
-nameBox.value=load('owner');nameBox.onchange=()=>save('owner',nameBox.value);
-lang.value=load('vlang')||'English';
-window.vcode=()=>LANG[lang.value];
-lang.onchange=()=>{save('vlang',lang.value);if(on)rec.stop();};
+window.vcode=()=>'en-IN'; // Ellipse listens and talks in English only
+const LANG={English:'en-IN',Hindi:'hi-IN',Spanish:'es-ES',French:'fr-FR',Japanese:'ja-JP'};
 const synth=window.speechSynthesis,native=synth&&synth.speak.bind(synth);
-const code=name=>name=='Chinese'?'zh-CN':LANG[name].split('-')[0];
-const translate=(x,name)=>gt(x,'en',code(name));
 const dress=(u,name)=>{u.lang=LANG[name];u.pitch=1.3;
   const v=synth.getVoices().find(v=>v.lang.startsWith(u.lang.slice(0,2))&&/female|zira|heera|samantha/i.test(v.name));if(v)u.voice=v;};
-const SAY={'Yes?':['হ্যাঁ?','हाँ?'],'Hello!':['নমস্কার!','नमस्ते!'],'Hi there!':['এই যে!','नमस्ते जी!'],
- 'I am great! How are you?':['আমি খুব ভালো আছি! তুমি কেমন আছো?','मैं बहुत अच्छी हूँ! आप कैसे हैं?'],
- 'Super happy today!':['আজ আমি খুব খুশি!','आज मैं बहुत खुश हूँ!'],'I am Ellipse, your robot friend':['আমি এলিপস, তোমার রোবট বন্ধু','मैं एलिप्स हूँ, आपकी रोबोट दोस्त'],
- 'Good morning! Have a nice day':['সুপ্রভাত! দিনটা ভালো কাটুক','सुप्रभात! आपका दिन अच्छा हो'],'Good night! Sleep well':['শুভ রাত্রি! ভালো করে ঘুমাও','शुभ रात्रि! अच्छे से सोइए'],
- 'You are welcome!':['স্বাগতম!','आपका स्वागत है!'],'Bye! See you soon':['বিদায়! আবার দেখা হবে','अलविदा! फिर मिलेंगे'],
- 'Please drink some water':['একটু জল খাও','थोड़ा पानी पी लीजिए'],'Correct!':['ঠিক হয়েছে!','सही जवाब!'],'Time is up!':['সময় শেষ!','समय पूरा हुआ!']};
-const myName=()=>(nameBox.value||n.value).trim();
-let turn=0;
-if(synth)synth.speak=async u=>{
-  const me2=++turn;let name=lang.value;
-  const call=!/^(White|Black) |Options:/.test(u.text)&&myName(); // not for chess moves or quiz questions
-  const own=SAY[u.text]&&{Bengali:SAY[u.text][0],Hindi:SAY[u.text][1]}[name];
-  if(own)u.text=own;else if(name!='English')try{u.text=await translate(u.text,name);}catch(e){name='English';}
-  if(me2!=turn)return;
-  if(call)u.text=call+', '+u.text;
-  dress(u,name);native(u);
-};
-const speakIn=(x,name)=>{if(!synth)return;turn++;synth.cancel();
+if(synth)synth.speak=u=>{dress(u,'English');native(u);};
+const speakIn=(x,name)=>{if(!synth)return;synth.cancel();
   const u=new SpeechSynthesisUtterance(x);dress(u,name);u.rate=.85;
-  talking=true;u.onend=u.onerror=()=>setTimeout(()=>talking=false,300);native(u);setTimeout(()=>talking=false,6000);};
-const connect=cb.onclick;
-cb.onclick=async()=>{
-  await connect();if(!ch)return;
-  const who=myName();ar.textContent='Hi '+who;send('msg?s=Hi '+who);
-  speakIn((HI[lang.value]||'Hi')+' '+who,lang.value);
-};
+  talking=true;u.onend=u.onerror=()=>setTimeout(()=>talking=false,150);native(u);setTimeout(()=>talking=false,6000);};
 
 // lessons: teach, rule, recall, build a sentence, review
 const COURSE={
