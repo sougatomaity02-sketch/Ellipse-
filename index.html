@@ -616,12 +616,15 @@ const SAY={'Yes?':['হ্যাঁ?','हाँ?'],'Hello!':['নমস্ক�
  'Good morning! Have a nice day':['সুপ্রভাত! দিনটা ভালো কাটুক','सुप्रभात! आपका दिन अच्छा हो'],'Good night! Sleep well':['শুভ রাত্রি! ভালো করে ঘুমাও','शुभ रात्रि! अच्छे से सोइए'],
  'You are welcome!':['স্বাগতম!','आपका स्वागत है!'],'Bye! See you soon':['বিদায়! আবার দেখা হবে','अलविदा! फिर मिलेंगे'],
  'Please drink some water':['একটু জল খাও','थोड़ा पानी पी लीजिए'],'Correct!':['ঠিক হয়েছে!','सही जवाब!'],'Time is up!':['সময় শেষ!','समय पूरा हुआ!']};
+const myName=()=>(nameBox.value||n.value).trim();
 let turn=0;
 if(synth)synth.speak=async u=>{
   const me2=++turn;let name=lang.value;
+  const call=!/^(White|Black) |Options:/.test(u.text)&&myName(); // not for chess moves or quiz questions
   const own=SAY[u.text]&&{Bengali:SAY[u.text][0],Hindi:SAY[u.text][1]}[name];
   if(own)u.text=own;else if(name!='English')try{u.text=await translate(u.text,name);}catch(e){name='English';}
   if(me2!=turn)return;
+  if(call)u.text=call+', '+u.text;
   dress(u,name);native(u);
 };
 const speakIn=(x,name)=>{if(!synth)return;turn++;synth.cancel();
@@ -630,7 +633,7 @@ const speakIn=(x,name)=>{if(!synth)return;turn++;synth.cancel();
 const connect=cb.onclick;
 cb.onclick=async()=>{
   await connect();if(!ch)return;
-  const who=nameBox.value.trim();ar.textContent='Hi '+who;send('msg?s=Hi '+who);
+  const who=myName();ar.textContent='Hi '+who;send('msg?s=Hi '+who);
   speakIn((HI[lang.value]||'Hi')+' '+who,lang.value);
 };
 
