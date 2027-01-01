@@ -90,7 +90,7 @@ function watch(){halt();mode=1;ms=0;run();}
 function pause(){if(!mode||paused)return;clearInterval(tid);ms+=mode*(Date.now()-mark);paused=true;}
 function resume(){if(paused){paused=false;run();}}
 const reset=()=>{halt();tick(0);};
-[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['⏵ Resume',resume],['↺ Reset',reset],
+[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['Resume',resume],['↺ Reset',reset],
  ...[1,5,10,15,30].map(m=>[m+' min',()=>countdown(m*60)])].forEach(([x,f])=>btn(tm,x,f));
 
 // faces and games
@@ -293,9 +293,11 @@ let list=[],right=0,num=0;
 function nextQ(){
   qa.innerHTML='';const x=list[num],D=decodeURIComponent;
   if(!x){qq.textContent='Score: '+right+'/'+list.length;return;}
-  const ans=D(x.correct_answer);qq.textContent=D(x.question);send('msg?s=Question '+(num+1));
-  [ans,...x.incorrect_answers.map(D)].sort(()=>Math.random()-.5).forEach(a=>btn(qa,a,()=>{
-    if(a==ans)right++;say(a==ans?'Correct!':'Wrong. It is '+ans);num++;qa.innerHTML='';setTimeout(nextQ,2500);}));
+  const ans=D(x.correct_answer);qq.textContent=D(x.question);
+  const opts=[ans,...x.incorrect_answers.map(D)].sort(()=>Math.random()-.5);
+  say(D(x.question)+' Options: '+opts.join(', '));
+  opts.forEach(a=>btn(qa,a,()=>{
+    if(a==ans)right++;say(a==ans?'Correct!':'Wrong. It is '+ans);num++;qa.innerHTML='';setTimeout(nextQ,3500);}));
 }
 qn.onclick=async()=>{qq.textContent='Loading...';
   try{const r=await fetch('https://opentdb.com/api.php?amount=10&type=multiple&encode=url3986');
@@ -374,7 +376,6 @@ const vbtn=btn(cc,'🔊 Voice: On',()=>{voice=!voice;if(!voice&&window.speechSyn
 {
 // Ellipse moods: drink, music, sleep
 const pc=document.createElement('canvas');pc.width=128;pc.height=64;pc.style.maxWidth='256px';
-bbox.after(pc);
 const g=pc.getContext('2d');
 let mood='',until=0,song_on=false,idle=Date.now(),f=0,sending=false;
 const rect=(x,y,w,h)=>g.fillRect(x,y,w,h);
@@ -382,7 +383,14 @@ const line=(pts)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo
 function paint(){
   g.fillStyle='#000';rect(0,0,128,64);g.fillStyle=g.strokeStyle='#fff';g.lineWidth=3;g.font='bold 10px monospace';
   const b=f%2;
-  if(mood=='drink'){
+  if(mood=='kings'){
+    const king=(x,solid)=>{
+      rect(x+13,4,4,14);rect(x+8,8,14,4);
+      const body=[[x,22],[x+30,22],[x+24,50],[x+6,50],[x,22]];
+      g.beginPath();body.forEach(([a,c],i)=>i?g.lineTo(a,c):g.moveTo(a,c));
+      solid?g.fill():g.stroke();rect(x,54,30,7);};
+    king(12,true);king(86,false);g.fillText('VS',58,38);
+  }else if(mood=='drink'){
     line([[28,22],[38,16],[48,22]]);line([[68,22],[78,16],[88,22]]);
     rect(52,34,12,6);
     line([[84,34],[87,60],[103,60],[106,34]]);
@@ -412,11 +420,21 @@ function frame(){
 function end(){mood='';pc.hidden=true;send('face?i=-1');}
 setInterval(()=>{
   const now=Date.now();
-  let next=now<until?'drink':song_on?'music':now-idle>180000&&!playing&&!SEND?'sleep':'';
+  let next=now<kingsTill?'kings':now<until?'drink':song_on?'music':now-idle>180000&&!playing&&!SEND?'sleep':'';
   if(!next){if(mood)end();return;}
   mood=next;pc.hidden=false;f++;paint();frame();
 },700);
 pc.hidden=true;
+
+let kingsTill=0,intro=0;
+const [newB,,stopB]=cc.querySelectorAll('button'),begin=newB.onclick,halting=stopB.onclick;
+newB.onclick=()=>{
+  halting();clearTimeout(intro);
+  info.innerHTML='<span style="font-size:72px"><span style="color:#fff">♚</span> VS <span style="color:#000;text-shadow:0 0 6px #fff">♚</span></span>';
+  kingsTill=Date.now()+2500;mood='kings';paint();frame();
+  intro=setTimeout(begin,2600);
+};
+stopB.onclick=()=>{clearTimeout(intro);kingsTill=0;halting();};
 
 const wake=()=>{idle=Date.now();};
 ['pointerdown','keydown','input'].forEach(x=>document.addEventListener(x,wake,true));
