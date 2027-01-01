@@ -90,7 +90,7 @@ function watch(){halt();mode=1;ms=0;run();}
 function pause(){if(!mode||paused)return;clearInterval(tid);ms+=mode*(Date.now()-mark);paused=true;}
 function resume(){if(paused){paused=false;run();}}
 const reset=()=>{halt();tick(0);};
-[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['Resume',resume],['↺ Reset',reset],
+[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['⏵ Resume',resume],['↺ Reset',reset],
  ...[1,5,10,15,30].map(m=>[m+' min',()=>countdown(m*60)])].forEach(([x,f])=>btn(tm,x,f));
 
 // faces and games
@@ -420,7 +420,7 @@ function frame(){
 function end(){mood='';pc.hidden=true;send('face?i=-1');}
 setInterval(()=>{
   const now=Date.now();
-  let next=now<kingsTill?'kings':now<until?'drink':song_on?'music':now-idle>180000&&!playing&&!SEND?'sleep':'';
+  let next=now<kingsTill?'kings':now<until?'drink':song_on?'music':now-idle>60000&&!SEND?'sleep':'';
   if(!next){if(mood)end();return;}
   mood=next;pc.hidden=false;f++;paint();frame();
 },700);
@@ -437,6 +437,7 @@ newB.onclick=()=>{
 stopB.onclick=()=>{clearTimeout(intro);kingsTill=0;halting();};
 
 const wake=()=>{idle=Date.now();};
+window.wake=wake;window.sleepNow=()=>{idle=0;};window.songOn=x=>{song_on=x;};
 ['pointerdown','keydown','input'].forEach(x=>document.addEventListener(x,wake,true));
 const oldSay=say;
 say=x=>{wake();
@@ -450,5 +451,118 @@ mu.addEventListener('click',e=>{
   if(x.includes('Play link')&&!yt.hidden)song_on=true;
   if(x.includes('Stop'))song_on=false;
 });
+}
+</script>
+<script>
+{
+const oldAsk2=ask;
+const press=(box,i)=>box.querySelectorAll('button')[i].click();
+const chessMove=mv=>{
+  const m=game.move(mv);
+  if(!m)return say('That move is not allowed');
+  sel=null;announce(m);draw();wait2=setTimeout(reply,1500);
+};
+function chessVoice(x){
+  if(bd.hidden)return false;
+  x=x.replace(/\b(one|two|three|four|five|six|seven|eight)\b/g,w=>'one two three four five six seven eight'.split(' ').indexOf(w)+1)
+    .replace(/\b(see|sea)\b/g,'c').replace(/\bbee\b/g,'b').replace(/\b([a-h]) for\b/g,'$1 4').replace(/\b([a-h])[\s-]+([1-8])\b/g,'$1$2');
+  const sq=x.match(/[a-h][1-8]/g),piece=Object.keys(PN).find(k=>x.includes(PN[k].toLowerCase()));
+  if(!sq&&!x.includes('castle'))return false;
+  awake=Date.now()+60000;
+  if(game.turn()!=me||game.game_over()){say('Not your turn');return true;}
+  let found=game.moves({verbose:true});
+  if(x.includes('castle'))found=found.filter(m=>m.san.startsWith(x.includes('queen')?'O-O-O':'O-O')&&(x.includes('queen')||m.san[3]!='-'));
+  else if(sq.length>1)found=found.filter(m=>m.from==sq[0]&&m.to==sq[1]);
+  else found=found.filter(m=>m.to==sq[0]&&(!piece||m.piece==piece));
+  const first=found[0];
+  if(!first)say('That move is not allowed');
+  else if(found.some(m=>m.from!=first.from))say('Say both squares');
+  else chessMove({from:first.from,to:first.to,promotion:pro.value});
+  return true;
+}
+ask=text=>{
+  const x=text.toLowerCase().trim(),num=+(x.match(/\d+/)||[0])[0],has=(...w)=>w.some(k=>x.includes(k));
+  wake();
+  if(x=='sleep'||x=='go to sleep')return sleepNow();
+  if(has('stop chess','close chess')){awake=0;return press(cc,2);}
+  if(has('new chess','start chess','play chess','new game')){awake=Date.now()+60000;return press(cc,0);}
+  if(has('undo'))return press(cc,1);
+  if(has('chess voice'))return has('off')==vbtn.textContent.includes('On')?press(cc,3):say('OK');
+  if(chessVoice(x))return;
+  if(has('quiz'))return qn.click();
+  const ans=[...qa.children],pick2=x.match(/option (\d|one|two|three|four)/);
+  if(ans.length){
+    const b=pick2?ans[(+pick2[1]||['one','two','three','four'].indexOf(pick2[1])+1)-1]:ans.find(a=>a.textContent.toLowerCase()==x);
+    if(b)return b.click();
+  }
+  if(has('stop song','stop music'))return press(mu,2);
+  if(has('play link','play song','play music'))return press(mu,1);
+  if(x.startsWith('search ')){song.value=x.replace(/^search (song )?/,'');
+    return window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(song.value))||say('Please tap Search song');}
+  if(has('water'))return (has('off','stop')==!!wid)?wbtn.click():say('OK');
+  if(has('cancel reminder'))return press(ex,1);
+  if(has('break'))return countdown(300);
+  if(x.startsWith('show ')||x.startsWith('write '))return go('msg?s='+x.replace(/^\w+ /,''));
+  if(has('wish'))return go('wish');
+  if(has('volume')&&num<=10){vl.value=num;return vl.onchange();}
+  if(has('alarm')){
+    if(has('off'))return ao.click();
+    if(has('stop'))return as.click();
+    const m=x.match(/(\d{1,2})(?:[: ](\d\d))?\s*(a\.?m|p\.?m)?/);
+    if(!m)return say('Say alarm and the time');
+    let h=+m[1];if(m[3])h=h%12+(m[3][0]=='p'?12:0);
+    t.value=String(h).padStart(2,'0')+':'+(m[2]||'00');t.onchange();return say('Alarm set for '+t.value);
+  }
+  if(has('stop game','close game')){playing=false;release();joy.innerHTML='';return send('face?i=-1');}
+  const kind=kinds.findIndex(k=>x.includes(k[0].toLowerCase()));
+  if(has('level')&&kind>=0&&num>=1&&num<=10)return game2((num-1)*5+kind);
+  const gm=all.findIndex(a=>x.includes(a[0].toLowerCase())||x.includes(a[0].split(' ')[0].toLowerCase()+' game'));
+  if(gm>=0)return gm<5&&(has('phone')||!ch)?start(gm+1):game1(gm);
+  if(has('auto face'))return go('face?i=-1');
+  if(has('face')&&!/^face \d+$/.test(x)){
+    const o=[...f1.options].slice(1).sort((a,b)=>b.text.length-a.text.length).find(o=>x.includes(o.text.toLowerCase()));
+    if(o){f1.value=o.value;return f1.onchange();}
+  }
+  oldAsk2(text);
+};
+}
+</script>
+<script>
+{
+// song library by mood
+const MOODS=['Happy','Sad','Romantic','Chill','Energetic'];
+const lib=document.createElement('div');
+lib.innerHTML='<p>My songs: choose a mood, paste YouTube links (one per line), then Save</p><select></select><br><textarea class="w" rows="5" placeholder="https://youtu.be/..."></textarea><div></div><p></p><div></div>';
+yt.after(lib);
+const pickM=lib.querySelector('select'),area=lib.querySelector('textarea'),[tools,plays]=lib.querySelectorAll('div'),count=lib.querySelectorAll('p')[1];
+MOODS.forEach(m=>pickM.add(new Option(m,m)));
+const ids=x=>[...new Set([...x.matchAll(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/g)].map(m=>m[1]))];
+const saved=m=>ids(load('songs_'+m));
+const show=()=>{area.value=load('songs_'+pickM.value);
+  count.textContent='Saved: '+MOODS.map(m=>m+' '+saved(m).length).join(', ');};
+pickM.onchange=show;
+btn(tools,'💾 Save',()=>{save('songs_'+pickM.value,area.value);show();});
+function playMood(m){
+  const list=saved(m).sort(()=>Math.random()-.5);
+  if(!list.length)return say('No '+m+' songs saved yet');
+  yt.src='https://www.youtube.com/embed/'+list[0]+'?autoplay=1&enablejsapi=1&playlist='+list.join(',');
+  yt.hidden=false;songOn(true);
+}
+const next=()=>{if(!yt.hidden)yt.contentWindow.postMessage('{"event":"command","func":"nextVideo","args":[]}','*');};
+MOODS.forEach(m=>btn(plays,'▶ '+m,()=>playMood(m)));
+btn(plays,'⏭ Next',next);
+show();
+let asking=0;
+const oldAsk3=ask;
+ask=text=>{
+  const x=text.toLowerCase(),m=MOODS.find(k=>x.includes(k.toLowerCase()));
+  if(m&&(Date.now()<asking||/song|music|gaan|gan\b/.test(x))){wake();asking=0;return playMood(m);}
+  if(x.includes('next song')){wake();return next();}
+  if(/play (a )?(song|music)|gaan chala/.test(x)){
+    wake();asking=Date.now()+30000;awake=asking;
+    return say('What is your mood? Happy, sad, romantic, chill or energetic?');
+  }
+  oldAsk3(text);
+};
 }
 </script>
