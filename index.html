@@ -209,8 +209,8 @@ function say(x){
   if(!window.speechSynthesis)return;
   talking=true;clearTimeout(unmute);
   const u=new SpeechSynthesisUtterance(x);u.lang='en-IN';
-  u.onend=u.onerror=()=>unmute=setTimeout(()=>talking=false,300);
-  speechSynthesis.cancel();speechSynthesis.speak(u);unmute=setTimeout(()=>talking=false,9000);
+  u.onend=u.onerror=()=>unmute=setTimeout(()=>talking=false,150);
+  speechSynthesis.cancel();speechSynthesis.speak(u);unmute=setTimeout(()=>talking=false,Math.min(9000,2000+x.length*90));
 }
 
 // extras
@@ -583,9 +583,14 @@ ask=text=>{
 </script>
 <script>
 {
+const memo=new Map(); // remember translations, never wait more than 2.5 s
 window.gt=async(x,from,to)=>{
-  const j=await(await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl='+from+'&tl='+to+'&q='+encodeURIComponent(x))).json();
-  return j[0].map(a=>a[0]).join('');};
+  const key=from+to+x;if(memo.has(key))return memo.get(key);
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),2500);
+  try{const j=await(await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl='+from+'&tl='+to+'&q='+encodeURIComponent(x),{signal:stop.signal})).json();
+    const y=j[0].map(a=>a[0]).join('');memo.set(key,y);return y;
+  }finally{clearTimeout(timer);}
+};
 const LANG={English:'en-IN',Bengali:'bn-IN',Hindi:'hi-IN',Tamil:'ta-IN',Telugu:'te-IN',Marathi:'mr-IN',Gujarati:'gu-IN',Kannada:'kn-IN',
  Malayalam:'ml-IN',Urdu:'ur-PK',Spanish:'es-ES',French:'fr-FR',German:'de-DE',Italian:'it-IT',Japanese:'ja-JP',Korean:'ko-KR',
  Chinese:'zh-CN',Arabic:'ar-SA',Russian:'ru-RU',Portuguese:'pt-BR'};
