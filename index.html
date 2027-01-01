@@ -90,7 +90,7 @@ function watch(){halt();mode=1;ms=0;run();}
 function pause(){if(!mode||paused)return;clearInterval(tid);ms+=mode*(Date.now()-mark);paused=true;}
 function resume(){if(paused){paused=false;run();}}
 const reset=()=>{halt();tick(0);};
-[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['⏵ Resume',resume],['↺ Reset',reset],
+[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],[' Resume',resume],['↺ Reset',reset],
  ...[1,5,10,15,30].map(m=>[m+' min',()=>countdown(m*60)])].forEach(([x,f])=>btn(tm,x,f));
 
 // faces and games
