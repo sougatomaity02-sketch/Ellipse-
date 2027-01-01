@@ -22,7 +22,7 @@ button{background:#4cc9f0;color:#00111c;user-select:none}
 <section data-t="Home">
 <div class="card"><button id="cb">Connect Bluetooth</button><button id="am">🎤 Voice: Off</button><p id="ar"></p></div>
 <div class="card"><h3>Screen</h3><input id="tx" class="w" placeholder="Text for screen (English)" maxlength="80"><button id="st">Show text</button>
-<h3>Alarm and birthday</h3><input type="time" id="t" autocomplete="off"><button id="as">Stop ringing</button><button id="ao">Alarm off</button><br>
+<h3>Alarm and birthday</h3><input type="time" id="t" autocomplete="off"><button id="aa">Add alarm</button><button id="as">Stop ringing</button><button id="ao">Delete all alarms</button><div id="al"></div><br>
 <input id="n" placeholder="Birthday name"><input type="date" id="d"><br><button id="wb">Wish</button><button id="kb">Time</button><br>Volume <input type="range" id="vl" min="0" max="10"></div>
 </section>
 <section data-t="Tools">
@@ -38,7 +38,7 @@ button{background:#4cc9f0;color:#00111c;user-select:none}
 <div class="card"><h3>Quiz</h3><p id="qq"></p><div id="qa"></div><button id="qn">New quiz</button></div>
 </section>
 <section data-t="Media">
-<div class="card"><h3>Song (YouTube)</h3><input id="song" class="w" placeholder="Song name or YouTube link"><div id="mu"></div>
+<div class="card"><h3>Song (YouTube)</h3><input id="song" class="w" placeholder="Song name or YouTube link" autocomplete="off"><div id="mu"></div>
 <iframe id="yt" hidden allow="autoplay; encrypted-media; fullscreen" style="width:100%;aspect-ratio:16/9;border:0"></iframe></div>
 <div class="card"><h3>Video or picture</h3><video id="v" playsinline style="display:none"></video><canvas id="vc" width="128" height="64"></canvas><br>
 Zoom <input type="range" id="vz" value="0"><br><input type="file" id="vf" accept="video/*,image/*"><br><button id="vb">Play on OLED</button></div>
@@ -80,13 +80,11 @@ cb.onclick=async()=>{
 };
 
 // text, alarm, wish
-t.value='00:00';n.value=load('bn');d.value=load('bd');vl.value=load('vol')||6;
+n.value=load('bn');d.value=load('bd');vl.value=load('vol')||6;
 st.onclick=()=>{if(tx.value)go('msg?s='+tx.value);};
-t.onchange=()=>{if(t.value)go('alarm?t='+t.value);};
 n.onchange=d.onchange=()=>{save('bn',n.value);save('bd',d.value);if(n.value&&d.value)go('bday?n='+n.value+'&d='+d.value);};
 vl.onchange=()=>{save('vol',vl.value);go('vol?v='+vl.value);};
-as.onclick=()=>go('stop');ao.onclick=()=>{t.value='00:00';go('off');};
-wb.onclick=()=>go('wish');kb.onclick=()=>go('clock');
+as.onclick=()=>go('stop');wb.onclick=()=>go('wish');kb.onclick=()=>go('clock');
 
 // timer
 let tid=0,mode=0,ms=0,mark=0,paused=false;
@@ -102,7 +100,7 @@ function watch(){halt();mode=1;ms=0;run();}
 function pause(){if(!mode||paused)return;clearInterval(tid);ms+=mode*(Date.now()-mark);paused=true;}
 function resume(){if(paused){paused=false;run();}}
 const reset=()=>{halt();tick(0);};
-[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['⏵ Resume',resume],['↺ Reset',reset],
+[['▶ Timer',()=>countdown((+mm.value||0)*60+(+se.value||0))],['▶ Stopwatch',watch],['⏸ Pause',pause],['Resume',resume],['↺ Reset',reset],
  ...[1,5,10,15,30].map(m=>[m+' min',()=>countdown(m*60)])].forEach(([x,f])=>btn(tm,x,f));
 
 // faces and games
@@ -285,8 +283,7 @@ document.addEventListener('visibilitychange',holdScreen);
 const toEnglish=async x=>{
   const code=vcode().split('-')[0];
   if(code=='en'||/^[\x00-\x7F]*$/.test(x))return x;
-  try{const j=await(await fetch('https://api.mymemory.translated.net/get?langpair='+code+'|en&q='+encodeURIComponent(x))).json();
-    return +j.responseStatus==200?j.responseData.translatedText.toLowerCase().replace(/[.?!]+$/,''):x;}catch(e){return x;}
+  try{return (await gt(x,code,'en')).toLowerCase().replace(/[.?!]+$/,'');}catch(e){return x;}
 };
 function listen(){
   if(!R){alert('Voice needs Chrome');return;}
@@ -529,7 +526,7 @@ ask=text=>{
     const m=x.match(/(\d{1,2})(?:[: ](\d\d))?\s*(a\.?m|p\.?m)?/);
     if(!m)return say('Say alarm and the time');
     let h=+m[1];if(m[3])h=h%12+(m[3][0]=='p'?12:0);
-    t.value=String(h).padStart(2,'0')+':'+(m[2]||'00');t.onchange();return say('Alarm set for '+t.value);
+    t.value=String(h).padStart(2,'0')+':'+(m[2]||'00');addAlarm(t.value);return say('Alarm set for '+t.value);
   }
   if(has('stop game','close game')){playing=false;release();joy.innerHTML='';return send('face?i=-1');}
   const kind=kinds.findIndex(k=>x.includes(k[0].toLowerCase()));
@@ -586,6 +583,9 @@ ask=text=>{
 </script>
 <script>
 {
+window.gt=async(x,from,to)=>{
+  const j=await(await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl='+from+'&tl='+to+'&q='+encodeURIComponent(x))).json();
+  return j[0].map(a=>a[0]).join('');};
 const LANG={English:'en-IN',Bengali:'bn-IN',Hindi:'hi-IN',Tamil:'ta-IN',Telugu:'te-IN',Marathi:'mr-IN',Gujarati:'gu-IN',Kannada:'kn-IN',
  Malayalam:'ml-IN',Urdu:'ur-PK',Spanish:'es-ES',French:'fr-FR',German:'de-DE',Italian:'it-IT',Japanese:'ja-JP',Korean:'ko-KR',
  Chinese:'zh-CN',Arabic:'ar-SA',Russian:'ru-RU',Portuguese:'pt-BR'};
@@ -602,9 +602,7 @@ window.vcode=()=>LANG[lang.value];
 lang.onchange=()=>{save('vlang',lang.value);if(on)rec.stop();};
 const synth=window.speechSynthesis,native=synth&&synth.speak.bind(synth);
 const code=name=>name=='Chinese'?'zh-CN':LANG[name].split('-')[0];
-const translate=async(x,name)=>{
-  const j=await(await fetch('https://api.mymemory.translated.net/get?langpair=en|'+code(name)+'&q='+encodeURIComponent(x.slice(0,450)))).json();
-  if(+j.responseStatus!=200)throw 0;return j.responseData.translatedText;};
+const translate=(x,name)=>gt(x,'en',code(name));
 const dress=(u,name)=>{u.lang=LANG[name];u.pitch=1.3;
   const v=synth.getVoices().find(v=>v.lang.startsWith(u.lang.slice(0,2))&&/female|zira|heera|samantha/i.test(v.name));if(v)u.voice=v;};
 let turn=0;
@@ -627,6 +625,9 @@ cb.onclick=async()=>{
 // lessons
 const UNITS={Greetings:['Hello','Thank you','Good morning','Good night','How are you?'],Basics:['Yes','No','Please','Sorry','Goodbye'],
  Numbers:['One','Two','Three','Four','Five'],Food:['Water','Rice','Milk','Bread','Fruit'],Family:['Mother','Father','Brother','Sister','Friend']};
+const FIXED={
+ Bengali:['নমস্কার,ধন্যবাদ,সুপ্রভাত,শুভ রাত্রি,আপনি কেমন আছেন?','হ্যাঁ,না,দয়া করে,দুঃখিত,বিদায়','এক,দুই,তিন,চার,পাঁচ','জল,ভাত,দুধ,পাউরুটি,ফল','মা,বাবা,ভাই,বোন,বন্ধু'],
+ Hindi:['नमस्ते,धन्यवाद,सुप्रभात,शुभ रात्रि,आप कैसे हैं?','हाँ,नहीं,कृपया,माफ़ कीजिए,अलविदा','एक,दो,तीन,चार,पाँच','पानी,चावल,दूध,रोटी,फल','माँ,पिता,भाई,बहन,दोस्त']};
 les.innerHTML='<h3>Learn a language</h3><select></select><p></p><div></div>';
 const pickL=les.querySelector('select'),stat=les.querySelector('p'),area=les.querySelector('div');
 Object.keys(LANG).filter(k=>k!='English').forEach(k=>pickL.add(new Option(k,k)));
@@ -642,7 +643,7 @@ pickL.onchange=()=>{save('learn',pickL.value);home();};
 async function lesson(i){
   const name=pickL.value,words=Object.values(UNITS)[i];area.innerHTML='';stat.textContent='Loading...';
   let tr;
-  try{const key='tr_'+name+i;tr=JSON.parse(load(key)||'null');
+  try{const key='tr2_'+name+i;tr=FIXED[name]?FIXED[name][i].split(','):JSON.parse(load(key)||'null');
     if(!tr){tr=await Promise.all(words.map(w=>translate(w,name)));save(key,JSON.stringify(tr));}
   }catch(e){home();stat.textContent='Could not load. Check internet.';return;}
   let hearts=3,good=0;const queue=[0,1,2,3,4].sort(()=>Math.random()-.5).flatMap(k=>[[k,0]]).concat([0,1,2,3,4].sort(()=>Math.random()-.5).map(k=>[k,1]));
@@ -679,5 +680,26 @@ ask=text=>{
   oldAsk4(text);
 };
 if(load('mic'))listen();
+}
+</script>
+<script>
+{
+// many alarms: the page keeps the list and sends the next one to Ellipse
+let alarms=load('alarms').split(',').filter(Boolean),rang='';
+const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const sendNext=()=>{const now=hm(new Date()),x=alarms.find(a=>a>now)||alarms[0];send(x?'alarm?t='+x:'off');};
+function paintA(){al.innerHTML='';alarms.forEach(a=>btn(al,'⏰ '+a+'  ✕',()=>{alarms=alarms.filter(x=>x!=a);keep();}));}
+function keep(){alarms.sort();save('alarms',alarms.join(','));paintA();sendNext();}
+window.addAlarm=x=>{if(x&&!alarms.includes(x)){alarms.push(x);keep();}};
+aa.onclick=()=>addAlarm(t.value);
+ao.onclick=()=>{alarms=[];keep();};
+const conn=cb.onclick;
+cb.onclick=async()=>{await conn();if(ch&&alarms.length){await wait();sendNext();}};
+setInterval(()=>{const now=hm(new Date());
+  if(alarms.includes(now)&&rang!=now){rang=now;say('Alarm! It is '+now);setTimeout(sendNext,120000);}},5000);
+paintA();
+btn(al.parentNode,'🗑 Reset everything',e=>{const b=al.parentNode.lastChild;
+  if(b.textContent!='Tap again to reset'){b.textContent='Tap again to reset';setTimeout(()=>b.textContent='🗑 Reset everything',4000);return;}
+  try{localStorage.clear();}catch(x){}location.reload();});
 }
 </script>
