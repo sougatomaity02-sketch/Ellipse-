@@ -37,9 +37,9 @@ Volume <input type="range" id="vl" min="0" max="10">
 <input type="file" id="vf" accept="video/*,image/*"><br><button id="vb">Play on OLED</button>
 <h3>Reminder and more</h3><input id="rt" class="w" placeholder="Reminder (English)"><input id="rm" type="number" min="1" placeholder="Minutes"><div id="ex"></div>
 <h3>Quiz</h3><p id="qq"></p><div id="qa"></div><button id="qn">New quiz</button>
-<h3>Gaan (YouTube)</h3><input id="find" class="w" placeholder="Gaan er nam ba YouTube link"><div id="mu"></div>
+<h3>Song (YouTube)</h3><input id="song" class="w" placeholder="Song name or YouTube link"><div id="mu"></div>
 <iframe id="yt" hidden allow="autoplay; encrypted-media; fullscreen" style="width:100%;aspect-ratio:16/9;border:0"></iframe>
-<h3>Chess</h3><p id="info">Tap to play New game</p><div id="bd" hidden></div><p id="hist"></p>
+<h3>Chess</h3><p id="info">Tap New game to start</p><div id="bd" hidden></div><p id="hist"></p>
 <select id="pro"><option value="q">Promote: Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select><div id="cc"></div>
 <style>[hidden]{display:none!important}</style>
 <script>
@@ -300,12 +300,12 @@ function nextQ(){
 qn.onclick=async()=>{qq.textContent='Loading...';
   try{const r=await fetch('https://opentdb.com/api.php?amount=10&type=multiple&encode=url3986');
     list=(await r.json()).results;if(!list.length)throw 0;right=num=0;nextQ();
-  }catch(e){qq.textContent='Internet check kore 5 second pore abar tipo';}};
+  }catch(e){qq.textContent='Check internet and try again after 5 seconds';}};
 
 // youtube
-btn(mu,'🔍 Gaan khojo',()=>{if(find.value)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(find.value),'_blank');});
-btn(mu,'▶ Play link',()=>{const m=find.value.match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
-  if(!m)return alert('YouTube link paste koro');yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';yt.hidden=false;});
+btn(mu,'🔍 Search song',()=>{if(song.value)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(song.value),'_blank');});
+btn(mu,'▶ Play link',()=>{const m=song.value.match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
+  if(!m)return alert('Paste a YouTube link');yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';yt.hidden=false;});
 btn(mu,'⏹ Stop',()=>{yt.src='';yt.hidden=true;});
 
 // birthday
@@ -318,7 +318,7 @@ setInterval(()=>{
     if(ch&&wished!=key){wished=key;send('msg?s=Happy Birthday '+n.value);}return;}
   const next=new Date(now.getFullYear(),mon-1,day);if(next<now)next.setFullYear(now.getFullYear()+1);
   const s=(next-now)/1000|0;
-  bbox.textContent='🎂 '+n.value+': '+(s/86400|0)+' din '+(s/3600%24|0)+' ghonta '+(s/60%60|0)+' min '+s%60+' sec baki';
+  bbox.textContent='🎂 '+n.value+': '+(s/86400|0)+' days '+(s/3600%24|0)+' hours '+(s/60%60|0)+' min '+s%60+' sec left';
 },1000);
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
@@ -334,7 +334,7 @@ function draw(){
     b.style.background=sq==sel?'#4cc9f0':hints.includes(sq)?'#7bd88f':l&&sq==l.to?'#ff8c00':l&&sq==l.from?'#ffe600':(x+y)%2?'#8b5a3c':'#d9c3a0';
     if(p)b.style.color=p.color=='w'?'#fff':'#000';
   }
-  info.textContent='Tumi '+(me=='w'?'White':'Black')+' | '+(game.in_checkmate()?'Checkmate!':game.game_over()?'Draw':game.turn()==me?'Your move':'Thinking...')+
+  info.textContent='You are '+(me=='w'?'White':'Black')+' | '+(game.in_checkmate()?'Checkmate!':game.game_over()?'Draw':game.turn()==me?'Your move':'Thinking...')+
     (l?' | Last: '+PN[l.piece]+' '+l.from+' → '+l.to:'');
   hist.textContent='Moves: '+game.history().slice(-8).join(', ');
 }
@@ -367,6 +367,6 @@ function reply(){
 }
 btn(cc,'New game',()=>{clearTimeout(wait2);game.reset();sel=null;me=Math.random()<.5?'w':'b';bd.hidden=false;draw();if(me=='b')wait2=setTimeout(reply,1000);});
 btn(cc,'Undo',()=>{if(bd.hidden)return;clearTimeout(wait2);game.undo();if(game.turn()!=me)game.undo();sel=null;draw();if(game.turn()!=me)wait2=setTimeout(reply,1000);});
-btn(cc,'⏹ Stop chess',()=>{clearTimeout(wait2);bd.hidden=true;hist.textContent='';info.textContent='New game tipe chalu koro';});
+btn(cc,'⏹ Stop chess',()=>{clearTimeout(wait2);bd.hidden=true;hist.textContent='';info.textContent='Tap New game to start';});
 const vbtn=btn(cc,'🔊 Voice: On',()=>{voice=!voice;if(!voice&&window.speechSynthesis){speechSynthesis.cancel();talking=false;}vbtn.textContent=voice?'🔊 Voice: On':'🔇 Voice: Off';});
 </script>
