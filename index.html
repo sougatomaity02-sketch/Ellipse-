@@ -35,7 +35,7 @@ button{background:#4cc9f0;color:#00111c;user-select:none}
 <div class="card"><h3>Play on phone</h3><div id="local"></div><canvas id="c" width="128" height="64"></canvas></div>
 <div class="card"><h3>Chess</h3><p id="info">Tap New game to start</p><div id="bd" hidden></div><p id="hist"></p>
 <select id="pro"><option value="q">Promote: Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select><div id="cc"></div></div>
-<div class="card"><h3>Quiz</h3><p id="qq"></p><div id="qa"></div><button id="qn">New quiz</button></div>
+<div class="card"><h3>Quiz</h3><p id="qq"></p><div id="qa"></div><button id="qn">New quiz</button><button id="qx">⏹ Stop quiz</button></div>
 </section>
 <section data-t="Media">
 <div class="card"><h3>Song (YouTube)</h3><input id="song" class="w" placeholder="Song name or YouTube link" autocomplete="off"><div id="mu"></div>
@@ -310,7 +310,7 @@ am.onclick=()=>{if(on){on=false;save('mic','');label();rec.stop();if(lock)lock.r
 // quiz
 let list=[],right=0,num=0;
 function nextQ(){
-  qa.innerHTML='';const x=list[num],D=decodeURIComponent;
+  qa.innerHTML='';if(!list.length){qq.textContent='';return;}const x=list[num],D=decodeURIComponent;
   if(!x){qq.textContent='Score: '+right+'/'+list.length;return;}
   const ans=D(x.correct_answer);qq.textContent=D(x.question);
   const opts=[ans,...x.incorrect_answers.map(D)].sort(()=>Math.random()-.5);
@@ -318,6 +318,7 @@ function nextQ(){
   opts.forEach(a=>btn(qa,a,()=>{
     if(a==ans)right++;say(a==ans?'Correct!':'Wrong. It is '+ans);num++;qa.innerHTML='';setTimeout(nextQ,3500);}));
 }
+qx.onclick=()=>{list=[];qa.innerHTML='';qq.textContent='';if(window.speechSynthesis){speechSynthesis.cancel();talking=false;}};
 qn.onclick=async()=>{qq.textContent='Loading...';
   try{const r=await fetch('https://opentdb.com/api.php?amount=10&type=multiple&encode=url3986');
     list=(await r.json()).results;if(!list.length)throw 0;right=num=0;nextQ();
@@ -493,7 +494,7 @@ newB.onclick=()=>{
 stopB.onclick=()=>{clearTimeout(intro);kingsTill=0;halting();};
 
 const wake=()=>{idle=Date.now();};
-window.wake=wake;window.sleepNow=()=>{idle=0;};window.songOn=x=>{song_on=x;};
+window.wake=wake;window.moodCanvas=pc;window.moodNow=()=>mood;window.sleepNow=()=>{idle=0;};window.songOn=x=>{song_on=x;};
 ['pointerdown','keydown','input'].forEach(x=>document.addEventListener(x,wake,true));
 const oldSay=say;
 say=x=>{wake();quietTill=Date.now()+5000;
@@ -775,5 +776,58 @@ games.querySelector('h3').textContent='Games';
 const back=document.createElement('button');back.id='back';back.textContent='← Back';back.hidden=true;back.onclick=()=>openTab('Home');
 document.querySelector('h2').after(back);
 nav.style.display='none';document.body.style.paddingBottom='20px';
+}
+</script>
+<script>
+{
+// the big face on Home shows the same face as Ellipse
+hface.innerHTML='<canvas width="128" height="64" style="width:94%;border:0;background:#2B2140"></canvas>';
+const g=hface.firstChild.getContext('2d'),ink='#2B2140',teal='#7CF0D8';
+let shown=0,auto_=0;
+const col=c=>g.fillStyle=g.strokeStyle=c?teal:ink;
+const R=(x,y,w,h,c=1)=>{col(c);g.fillRect(x,y,w,h);};
+const RR=(x,y,w,h,r)=>{col(1);g.beginPath();g.roundRect(x,y,w,h,r);g.fill();};
+const C=(x,y,r,c=1,fill=true,a=0,b=7)=>{col(c);g.beginPath();g.arc(x,y,r,a,b);fill?g.fill():g.stroke();};
+const P=(pts,fill)=>{col(1);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));fill?g.fill():g.stroke();};
+const smile=(x,y,r)=>C(x,y,r,1,false,.1,3.04),frown=(x,y,r)=>C(x,y,r,1,false,3.24,6.18);
+function eye(x,t,left){
+  if(t==3&&!left)t=2;
+  if(t==1){C(x,26,13);C(x,34,14,0);}
+  else if(t==2)R(x-13,24,26,7);
+  else if(t==4){C(x-6,20,7);C(x+6,20,7);P([[x-13,23],[x+13,23],[x,37]],true);}
+  else if(t==5){C(x,24,15);C(x,24,5,0);}
+  else{RR(x-13,11,26,28,8);if(t>5){const inner=(t==6)==left;col(0);g.beginPath();g.moveTo(x-13,11);g.lineTo(x+13,11);g.lineTo(inner?x+13:x-13,25);g.fill();}}
+}
+function mouth(m){
+  if(m==1)smile(64,46,10);else if(m==2)R(55,52,18,3);else if(m==3)C(64,53,6,1,false);
+  else if(m==4)C(64,49,11,1,true,0,3.15);else if(m==5){smile(58,49,6);smile(70,49,6);}
+  else if(m==6){R(54,49,20,2);R(59,51,10,10);}
+}
+function newEye(x,s,left){
+  if(s==0)C(x,24,7);
+  else if(s==1){P([[x-9,15],[x+9,33]]);P([[x+9,15],[x-9,33]]);}
+  else if(s==2)[4,9,14].forEach(r=>C(x,24,r,1,false));
+  else if(s==3){const d=left?1:-1;P([[x-8*d,16],[x+8*d,24],[x-8*d,32]]);}
+  else if(s==4){P([[x-12,29],[x+12,29],[x,9]],true);P([[x-12,17],[x+12,17],[x,37]],true);}
+  else if(s==5){RR(x-13,11,26,28,8);C(x+5,25,6,0);}
+  else if(s==6){R(x-13,16,26,8);C(x,36,3);}
+  else{col(1);g.font='bold 30px monospace';g.fillText('$',x-9,36);}
+}
+function face(f){
+  R(0,0,128,64,0);g.lineWidth=2;
+  if(f==40){R(20,28,28,5);R(70,28,28,5);C(59,50,4,1,false);col(1);g.font='12px monospace';g.fillText('Z z',96,18);}
+  else if(f>=8){const s=(f-8)/4|0,m=(f-8)%4;newEye(36,s,true);newEye(92,s,false);
+    if(m==0)smile(64,44,13);else if(m==1)C(64,52,7);else if(m==2)P([[48,54],[52,49],[56,54],[60,49],[64,54],[68,49],[72,54],[76,49],[80,54]]);
+    else{R(50,47,28,12);[57,64,71].forEach(x=>R(x,47,1,12,0));}}
+  else{eye(36,f,true);eye(92,f,false);if(f==7)frown(64,58,10);else if(f==6){frown(64,58,10);col(1);g.font='8px monospace';g.fillText('GRRR!',52,8);}else mouth([1,4,2,5,1,3][f]);}
+}
+const choose=f1.onchange;
+f1.onchange=()=>{const x=f1.value;if(x&&x[0]!='d')shown=+x;choose();};
+auto.addEventListener('click',()=>shown=-1);
+setInterval(()=>{
+  if(moodNow()){shown=0;g.drawImage(moodCanvas,0,0);
+    g.globalCompositeOperation='multiply';R(0,0,128,64);g.globalCompositeOperation='lighten';R(0,0,128,64,0);g.globalCompositeOperation='source-over';return;}
+  if(shown<0){if(Date.now()>auto_){auto_=Date.now()+4000;face.now=Math.random()*41|0;}face(face.now);}else face(shown);
+},300);
 }
 </script>
