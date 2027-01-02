@@ -69,11 +69,11 @@ const go=s=>{if(!ch){alert('Press Connect Bluetooth first');return;}return send(
 const wait=()=>new Promise(r=>setTimeout(r,200));
 cb.onclick=async()=>{
   if(!navigator.bluetooth){alert('Open this page in Chrome (https)');return;}
-  try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:[S]}]});
-    dev.addEventListener('gattserverdisconnected',()=>{ch=null;cb.textContent='Connect Bluetooth';});
+  try{const dev=window.bt||await navigator.bluetooth.requestDevice({filters:[{services:[S]}]});
+    if(!window.bt){window.bt=dev;dev.addEventListener('gattserverdisconnected',()=>{ch=null;cb.textContent='Reconnecting...';setTimeout(()=>cb.onclick(),1500);});}
     const g=await dev.gatt.connect();
     ch=await(await g.getPrimaryService(S)).getCharacteristic(W);cb.textContent='Connected';
-  }catch(e){alert(e.message);return;}
+  }catch(e){window.bt=null;cb.textContent='Connect Bluetooth';alert(e.message);return;}
   await send('time?e='+Math.floor(Date.now()/1000));
   if(t.value&&t.value!='00:00'){await wait();await send('alarm?t='+t.value);}
   if(n.value&&d.value){await wait();await send('bday?n='+n.value+'&d='+d.value);}
@@ -213,6 +213,9 @@ function say(x){
   speechSynthesis.cancel();speechSynthesis.speak(u);unmute=setTimeout(()=>talking=false,Math.min(9000,2000+x.length*90));
 }
 
+let quiet=0;
+setInterval(()=>{if(talking&&window.speechSynthesis&&!speechSynthesis.speaking&&!speechSynthesis.pending){if(++quiet>3)talking=false;}else quiet=0;},200);
+
 // extras
 let rid=0,wid=0;
 function remind(x,min){if(!(min>0))return;clearTimeout(rid);rid=setTimeout(()=>say('Reminder: '+x),min*60000);say('OK, I will remind you in '+min+' minutes');}
@@ -283,16 +286,23 @@ document.addEventListener('visibilitychange',holdScreen);
 function listen(){
   if(!R){alert('Voice needs Chrome');return;}
   on=true;save('mic','1');label();holdScreen();
-  rec=new R();rec.lang=vcode();rec.continuous=true;
-  rec.onresult=async e=>{for(let i=e.resultIndex;i<e.results.length;i++){
-    if(!e.results[i].isFinal||talking)continue;
-    let x=e.results[i][0].transcript.trim().toLowerCase();
-    const WAKE=/\b(?:hey|hay|hi|hello) (?:ellipse|eclipse|elips|ellips)\b/;
-    woke=WAKE.test(x);
-    if(woke){x=x.split(WAKE).pop().trim();if(!x){say('Yes?');continue;}}
-    ask(x);
+  rec=new R();rec.lang=vcode();rec.continuous=true;rec.interimResults=true;
+  let used=new Set(),wt=0;
+  const heard=document.getElementById('heard')||ar.parentNode.appendChild(Object.assign(document.createElement('p'),{id:'heard'}));
+  rec.onstart=()=>used=new Set();
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){
+    const r=e.results[i];let x=r[0].transcript.trim().toLowerCase();
+    if(talking||used.has(i))continue;
+    heard.textContent='You: '+x;
+    const run=()=>{used.add(i);
+      const WAKE=/\b(?:(?:hey|hay|hi|hello) )?(?:ellipse|ellipsis|eclipse|elips|ellips|a lips)\b/;
+      woke=WAKE.test(x);
+      if(woke){x=x.split(WAKE).pop().trim();if(!x){say('Yes?');return;}}
+      ask(x);};
+    clearTimeout(wt);
+    if(r.isFinal)run();else wt=setTimeout(run,900);
   }};
-  rec.onerror=e=>{if(e.error=='not-allowed'){on=false;label();}};
+  rec.onerror=e=>{if(e.error=='no-speech'||e.error=='aborted')return;heard.textContent='Mic problem: '+e.error;if(e.error=='not-allowed'||e.error=='service-not-allowed'){on=false;label();}};
   rec.onend=()=>{if(on){rec.lang=vcode();try{rec.start();}catch(e){}}};
   rec.start();
 }
@@ -553,8 +563,9 @@ const show=()=>{area.value=load('songs_'+pickM.value);
 pickM.onchange=show;
 btn(tools,'💾 Save',()=>{save('songs_'+pickM.value,area.value);show();});
 function playMood(m){
-  const list=saved(m).sort(()=>Math.random()-.5);
-  if(!list.length)return say('No '+m+' songs saved yet');
+  const every=[...new Set(MOODS.flatMap(saved))];
+  const list=(saved(m).length?saved(m):every).sort(()=>Math.random()-.5);
+  if(!list.length)return say('No songs saved yet');
   yt.src='https://www.youtube.com/embed/'+list[0]+'?autoplay=1&enablejsapi=1&playlist='+list.join(',');
   yt.hidden=false;songOn(true);
 }
@@ -565,8 +576,12 @@ show();
 let asking=0;
 const oldAsk3=ask;
 ask=text=>{
-  const x=text.toLowerCase(),m=MOODS.find(k=>x.includes(k.toLowerCase()));
-  if(m&&(Date.now()<asking||/song|music|gaan|gan\b/.test(x))){wake();asking=0;return playMood(m);}
+  const x=text.toLowerCase(),waiting=Date.now()<asking;
+  const m=[['Happy',/happy|fun|good/],['Sad',/sad|cry|upset/],['Romantic',/romantic|love/],['Chill',/chill|relax|calm|soft/],['Energetic',/energetic|energy|dance|party/],['Any',/\bany|random|anything/]]
+    .find(k=>k[1].test(x))?.[0];
+  if(m&&(waiting||/song|music/.test(x))){wake();asking=0;return playMood(m);}
+  if(waiting&&!/stop|cancel/.test(x)){awake=asking;return say('Say happy, sad, romantic, chill, energetic or any');}
+  asking=0;
   if(x.includes('next song')){wake();return next();}
   if(/play (a )?(song|music)|gaan chala/.test(x)){
     wake();asking=Date.now()+30000;awake=asking;
@@ -688,3 +703,16 @@ btn(al.parentNode,'🗑 Reset everything',e=>{const b=al.parentNode.lastChild;
   try{localStorage.clear();}catch(x){}location.reload();});
 }
 </script>
+<style>
+body{background:radial-gradient(circle at top,#2a1b5e,#070b1a 60%) fixed}
+h2{font-size:40px;letter-spacing:3px;background:linear-gradient(90deg,#5ee7ff,#ff7ac6);-webkit-background-clip:text;color:transparent}
+h3{color:#c9b8ff}
+.card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:16px}
+button{background:linear-gradient(135deg,#5ee7ff,#8f7bff);color:#0b0b20;border-radius:999px;font-weight:600}
+button:active{transform:scale(.95)}
+input,select,textarea{background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px}
+#am{display:block;margin:14px auto;width:130px;height:130px;border-radius:50%;font-size:18px;box-shadow:0 0 35px #8f7bff}
+#heard{color:#9fb4d8;font-style:italic}
+#nav{background:rgba(10,10,30,.92);border-radius:24px 24px 0 0}
+#nav button{background:none;color:#aab}#nav button.on{background:linear-gradient(135deg,#5ee7ff,#8f7bff);color:#0b0b20}
+</style>
