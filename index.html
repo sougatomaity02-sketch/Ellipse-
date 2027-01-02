@@ -458,8 +458,9 @@ pc.hidden=true;
 let dizzyTill=0,hits=[];
 addEventListener('devicemotion',e=>{
   const a=e.accelerationIncludingGravity,now=Date.now();
-  if(!a||Math.hypot(a.x,a.y,a.z)<17)return;
-  hits=hits.filter(t=>now-t<1200);hits.push(now);
+  if(!a||Math.hypot(a.x,a.y,a.z)<20)return;
+  if(hits.length&&now-hits[hits.length-1]<200)return; // count separate shakes
+  hits=hits.filter(t=>now-t<2000);hits.push(now);
   if(hits.length<4||now<dizzyTill)return;
   hits=[];wake();dizzyTill=now+6000;mood='dizzy';
   const link=ch;ch=null;say('Oh! My head is spinning');ch=link; // speak without text on the OLED
