@@ -327,7 +327,7 @@ qn.onclick=async()=>{qq.textContent='Loading...';
 // youtube
 btn(mu,'🔍 Search song',()=>{if(song.value)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(song.value),'_blank');});
 btn(mu,'▶ Play link',()=>{const m=song.value.match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
-  if(!m)return alert('Paste a YouTube link');yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';yt.hidden=false;});
+  if(!m)return alert('Paste a YouTube link');yt.src='https://www.youtube.com/embed/'+m[1]+'?autoplay=1&enablejsapi=1';yt.hidden=false;});
 btn(mu,'⏹ Stop',()=>{yt.src='';yt.hidden=true;});
 
 // birthday
@@ -403,7 +403,11 @@ const line=(pts)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo
 function paint(){
   g.fillStyle='#000';rect(0,0,128,64);g.fillStyle=g.strokeStyle='#fff';g.lineWidth=3;g.font='bold 10px monospace';
   const b=f%2;
-  if(mood=='custom'){drawFace(custom);}
+  if(mood=='dizzy'){
+    for(const x of [38,90]){g.beginPath();
+      for(let a=0;a<14;a+=.3){const r=a*1.15,t=a+f*1.6*(x<64?1:-1);g.lineTo(x+r*Math.cos(t),24+r*Math.sin(t));}g.stroke();}
+    line([[42,52],[50,47],[58,55],[66,47],[74,55],[82,47],[88,52]]);
+  }else if(mood=='custom'){drawFace(custom);}
   else if(mood=='bored'){
     rect(30,24,22,4);rect(76,24,22,4);rect(38+b*4,29,8,7);rect(84+b*4,29,8,7);rect(50,50,28,3);
     if(f%6<3)g.fillText('ho hum',84,60);
@@ -444,11 +448,23 @@ function frame(){
 function end(){mood='';pc.hidden=true;send('face?i=0');}
 setInterval(()=>{
   const now=Date.now();
-  let next=now<kingsTill?'kings':now<until?'drink':song_on?'music':SEND?'':now-idle>120000?'sleep':now-idle>60000?'bored':custom>=0&&now>quietTill?'custom':'';
+  let next=now<dizzyTill?'dizzy':now<kingsTill?'kings':now<until?'drink':song_on?'music':SEND||mode?'':now-idle>120000?'sleep':now-idle>60000?'bored':custom>=0&&now>quietTill?'custom':'';
   if(!next){if(mood)end();return;}
   mood=next;pc.hidden=false;f++;paint();frame();
 },700);
 pc.hidden=true;
+
+// shake the phone hard and Ellipse gets dizzy
+let dizzyTill=0,hits=[];
+addEventListener('devicemotion',e=>{
+  const a=e.accelerationIncludingGravity,now=Date.now();
+  if(!a||Math.hypot(a.x,a.y,a.z)<17)return;
+  hits=hits.filter(t=>now-t<1200);hits.push(now);
+  if(hits.length<4||now<dizzyTill)return;
+  hits=[];wake();dizzyTill=now+6000;mood='dizzy';
+  const link=ch;ch=null;say('Oh! My head is spinning');ch=link; // speak without text on the OLED
+  const spin=setInterval(()=>{if(Date.now()>dizzyTill)return clearInterval(spin);f++;mood='dizzy';paint();frame();},220);
+});
 
 let kingsTill=0,intro=0,custom=-1,quietTill=0;
 const FACES=('Buddy:00,Gloomy:01,Blank:02,Gasp:03,Cheery:04,Kitty:07,Smirk:09,Bubbly:10,Mopey:11,Stunned:13,Beaming:14,Playful:15,Jelly:16,Puppy:17,'+
@@ -831,3 +847,57 @@ setInterval(()=>{
 },300);
 }
 </script>
+<script>
+{
+// Alexa-style commands: these are checked first
+const next_=ask,open_=x=>window.openTab&&openTab(x);
+const song_=(func,args=[])=>{if(!yt.hidden)yt.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),'*');};
+const WORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20,thirty:30,'forty five':45};
+let askTime=0;
+function setAlarm(x){
+  const y=x.replace(/forty five|\b[a-z]+\b/g,w=>WORDS[w]??w).replace(/(\d)\.(\d)/g,'$1:$2');
+  const m=y.match(/\b(\d{1,2}?)(?:[: ]?(\d\d))?\s*(a\.?\s?m\b|p\.?\s?m\b|o'?clock|in the morning|in the evening|at night)?(?!\d)/);
+  if(!m){askTime=Date.now()+20000;open_('Alarm');return say('What time?');}
+  let h=+m[1];const z=m[3]||'';
+  if(/^p|evening|night/.test(z))h=h%12+12;else if(/^a|morning/.test(z))h%=12;
+  const min=m[2]||'00';
+  if(h>23||+min>59)return say('That time is not correct');
+  askTime=0;const v=String(h).padStart(2,'0')+':'+min;addAlarm(v);say('Alarm set for '+v);
+}
+// lower the song while you talk to Ellipse
+const duck=()=>{song_('setVolume',[20]);clearTimeout(duck.t);duck.t=setTimeout(()=>song_('setVolume',[90]),8000);};
+new MutationObserver(()=>{const h=document.getElementById('heard');if(h&&/ellipse|eclipse/.test(h.textContent))duck();})
+  .observe(ar.parentNode,{subtree:true,childList:true,characterData:true});
+ask=text=>{
+  const x=text.toLowerCase().trim(),off=/\b(stop|off|close|band|bondho|cancel|delete|remove)\b/.test(x),playingSong=!yt.hidden;
+  if(playingSong&&!woke&&x.split(' ').length>4)return; // probably the song itself
+  wake();
+  if(/alarm|ringing/.test(x)){
+    if(/delete|remove|cancel|alarm off|off (the |all )?alarm/.test(x)){ao.click();return say('Alarms deleted');}
+    if(off)return as.click();
+    open_('Alarm');return setAlarm(x.replace(/.*?alarm/,''));
+  }
+  if(Date.now()<askTime&&!off)return setAlarm(x);
+  if(/timer|stopwatch/.test(x)&&off)return reset();
+  if(/quiz/.test(x)&&off)return qx.click();
+  if(/game|playing/.test(x)&&off){playing=false;release();joy.innerHTML='';return send('face?i=0');}
+  if(playingSong){
+    if(/\bpause\b/.test(x))return song_('pauseVideo');
+    if(/\b(resume|continue)\b/.test(x))return song_('playVideo');
+    if(/volume|louder|quieter|softer/.test(x))return song_('setVolume',[/down|low|quieter|softer/.test(x)?30:100]);
+    if(off&&!/chess/.test(x)){yt.src='';yt.hidden=true;songOn(false);return say('Music off');}
+  }
+  if(/\b(play|start|open)\b/.test(x)&&!/chess|lesson|song|music|link|new game|level/.test(x)){
+    const i=all.findIndex(a=>x.includes(a[0].split(' ')[0].toLowerCase()));
+    const g=i>=0?i:/\bgame\b/.test(x)&&!/games/.test(x)?0:-1;
+    if(g>=0){open_('Play');return ch?game1(g):g<5?start(g+1):say('Connect Bluetooth for that game');}
+  }
+  if(/connect|bluetooth/.test(x))return say('Please tap Connect Bluetooth once');
+  if(/open faces|show faces/.test(x))return open_('Faces');
+  if(/open alarm/.test(x))return open_('Alarm');
+  if(/\bgo back\b|^back$/.test(x))return open_('Home');
+  next_(text);
+};
+}
+</script>
+<style>#tv{font-size:min(22vw,110px);text-align:center;margin:16px 0;white-space:nowrap}</style>
